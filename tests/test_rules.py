@@ -308,3 +308,33 @@ def test_debug_build_counts_work_and_passes_its_self_checks() -> None:
     assert counters["legal_moves"] == 44 + 1920 + nodes
     assert counters["self_checks"] > 0
     assert counters["self_check_failures"] == 0
+
+
+def test_packed_position_bytes_match_a_hand_calculation():
+    # Rook a0 (square 0), king d0 (3), black king e9 (85), Black to move, clock 37.
+    packed = rules.Position("4k4/9/9/9/9/9/9/9/9/R2K5 b - - 37 9").pack()
+    occupancy = [0b0000_1001, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 << (85 - 80), 1 << (90 - 88)]
+    # nibbles in square order, low first: rook 5, king 1, black king 9
+    assert list(packed) == [*occupancy, 37, 0x15, 0x09]
+
+
+def test_packing_round_trips_through_random_games():
+    rng = random.Random(7)
+    assert len(rules.Position().pack()) == 29
+    for _ in range(20):
+        position = rules.Position()
+        for _ in range(120):
+            moves = position.legal_moves()
+            if not moves:
+                break
+            position.push(rng.choice(moves))
+            again = rules.Position.unpack(position.pack())
+            assert again.fen().split()[:5] == position.fen().split()[:5]
+            assert again.key == position.key
+
+
+def test_unpacking_refuses_what_is_not_a_position():
+    good = rules.Position().pack()
+    for bad in (good[:12], good[:-1], bytes(13), good[:13] + bytes(16)):
+        with pytest.raises(ValueError):
+            rules.Position.unpack(bad)

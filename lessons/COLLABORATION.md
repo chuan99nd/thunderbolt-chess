@@ -16,7 +16,7 @@ documents.
 
 | Who helped whom | Scenes | Proven | Partly | Unproven |
 | --- | --- | --- | --- | --- |
-| owner → agent | C-001 – C-006, C-010 – C-014 | 1 (C-012) | 1 (C-004) | 9 |
+| owner → agent | C-001 – C-006, C-010 – C-015 | 1 (C-012) | 2 (C-004, C-015) | 9 |
 | agent → owner | C-007, C-008 | 2 (checked facts) | 0 | 0 |
 | a wish that could not be met | C-009 | — | — | — |
 
@@ -160,3 +160,17 @@ to compare against, and no common unit of compute for the three yet.
 
 *Alone? No — the agent would have kept the baseline and left NNUE out.
 Proven? No: nothing is trained. → D-022, Q-010*
+
+## C-015 — "Are you sure the whole board comes back?"
+
+The agent proposed a compact data format and gave its sizes. The owner
+asked two plain questions: can the full board be rebuilt from it, and what
+does decoding cost. Answering the first, the agent listed what the rules
+need to know and found its own format had left out the capture clock for
+stand-alone positions. Answering the second, it measured, guessed, built,
+and found its guess fifty times too low.
+
+*Alone? Partly — the round-trip tests would have come; the missing counter
+would have surfaced later, as a wrong draw. Proven? The format round-trips
+against the reference engine; that it helps training is not shown. → D-023,
+L-010*

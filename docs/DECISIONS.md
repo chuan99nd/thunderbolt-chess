@@ -22,7 +22,7 @@ Read this table before recording any decision. One row per entry; the
 | D-009 | The compute budget is a profile of axes with a budget card; estimate first, then measure | project | accepted |
 | D-010 | No `macmon` on the laptop; Mac metrics from built-in commands only (narrows D-006) | project | accepted |
 | D-011 | `lessons/` records collaboration, surprises and lessons, under honesty rules; updated at hand-off | project | accepted; narrowed by D-013 |
-| D-012 | Training data is a factor: typed immutable lots, immutable recipes, lineage stored with the model, factor diff | project | accepted |
+| D-012 | Training data is a factor: typed immutable lots, immutable recipes, lineage stored with the model, factor diff | project | accepted; narrowed by D-023 |
 | D-013 | Lessons are one short file each; collaboration is told as short scenes; surprises fold into lessons (narrows D-011) | project | accepted |
 | D-014 | Work directly on `main`; agents commit on their own when work is done and green | project | accepted |
 | D-015 | The ML framework is PyTorch (answers Q-005; narrows D-003) | project | accepted |
@@ -33,6 +33,7 @@ Read this table before recording any decision. One row per entry; the
 | D-020 | Game end follows Fairy-Stockfish's xiangqi rules (answers Q-004) | project | accepted |
 | D-021 | The rules engine is optimised until ideas run out (narrows D-007) | project | accepted |
 | D-022 | Three model families are studied: board transformer, move-sequence decoder, NNUE with alpha-beta (answers Q-001) | project | accepted |
+| D-023 | Lots are stored as compact binary arrays in two schemas, games and packed positions; decoding is done in the C core (narrows D-012) | project | accepted |
 
 Status values: `accepted`, `provisional` (in force; revisit at the stated
 point), `superseded by D-nnn`. Either of the first two may be followed by
@@ -534,3 +535,51 @@ Append-only below this line. Keep entries short.
   implementation (INV-10). All three can train from one lot whose unit is
   the game, labelled at every ply (D-012); Q-003 stays open. No registered
   result exists, so nothing loses comparability. No conflict.
+
+## D-023 — Lots are compact binary arrays: games as moves, positions packed
+
+- **Date:** 2026-12-29 · **By:** owner (asked in chat for a schema that
+  stays small, also holds endgame studies, openings and saved games, and
+  never becomes the bottleneck of training); design by agent.
+- **Decision:** a lot is a directory of flat little-endian arrays in one of
+  two schemas, specified in [data/README.md](../data/README.md) and
+  implemented in `thunderbolt.data.lots`:
+  1. `games-v1` — every game as its sequence of moves, 2 bytes each, with
+     an 8-byte record per game and an optional packed start position. Used
+     for human, engine and self-play games, opening lines, and studies that
+     come with a solution. A position inside a game costs its move; the
+     board is rebuilt by replaying.
+  2. `positions-v1` — stand-alone positions, packed into 13 to 29 bytes.
+     Used where no game leads to the position.
+
+  Labels are optional columns declared per lot. Decoding runs in the rules
+  core, a whole batch per call. `numpy` becomes the first runtime
+  dependency. Narrows D-012: "plain notation" becomes "model-neutral";
+  lots are binary, and text is produced from them on request.
+- **Why:** measured on 2,000 random games (exploratory, run
+  `20261229T040512189536-benchmark-3386019`, laptop, one core unless
+  stated): 2.08 bytes per position inside a game and 27.5 per packed
+  midgame position, against about 60 for a FEN; decoding at 10.3 M
+  positions/s in random order, 166 M/s in stored order, 61 M/s in random
+  order on 8 threads, and 23.9 M/s for packed positions.
+- **Rejected:** FEN in JSON lines (an order of magnitude larger, and parsed
+  in Python); Parquet (a heavy dependency for arrays this simple); a move
+  as an index into the legal-move list (1 byte, but tied to the generator's
+  order); a fixed 29-byte position (larger for endgames, where it matters).
+- **Cost, stated plainly:** the files cannot be read without the code. A
+  stand-alone position has no history, so a model that reads history sees
+  none there and the move-sequence family cannot use such a lot directly.
+  The capture clock is stored up to 255 and the move number is dropped.
+  Games ended by perpetual chase cannot be checked on writing until the
+  rules implement it (D-020). The NNUE family will need its feature
+  indices emitted by the same C decoder, which is not written: the
+  feature set is not designed yet.
+- **Consistency:** D-012's lots, recipes, immutability and lineage stand.
+  INV-8: games from evaluation matches start from the frozen opening suite
+  and are therefore never made into training lots; this is now a rule in
+  `data/README.md`. INV-5 in spirit: the fast decode is tested against a
+  replay under the rules and against the reference engine. INV-10: replay
+  inside the decoder is three lines beside `make`, kept apart because it
+  carries no hash and no history, and tested equal to it. INV-12: the
+  speeds above are exploratory and wait for the benchmark script to be
+  registered. Q-003 stays open; no lot exists. No conflict.

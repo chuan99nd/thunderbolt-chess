@@ -20,6 +20,7 @@ outside the project can read it.
 | [L-007](L-007-copies-of-a-fact-drift.md) | A fact written in five places goes stale in one | applied once |
 | [L-008](L-008-green-tests-are-not-consistent-docs.md) | Ten green tests, thirteen contradictions | verified once |
 | [L-009](L-009-size-the-reference-before-promising-to-match-it.md) | Size the reference before promising to match it | unresolved |
+| [L-010](L-010-a-guess-anchored-on-the-slow-path.md) | A guess anchored on the slow path was fifty times too low | measured once |
 
 ## Writing a lesson
 

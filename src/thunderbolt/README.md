@@ -19,7 +19,7 @@ otherwise.
 | `arena` | play matches between players under an enforced budget tier | 1 |
 | `rating` | Elo, intervals, round-robin fit, sample-size calculation | 1 |
 | `compute` | FLOP counting, benchmarking | 1 |
-| `data` | lot generation, lot and recipe manifests, hash-verified loading, per-model encoding | 2 |
+| [`data`](data/README.md) | lot generation, lot and recipe manifests, hash-verified loading, per-model encoding | 2; lot file formats built |
 | `models` | model definitions, one file per family | 2 |
 | `train` | the single training loop | 2 |
 

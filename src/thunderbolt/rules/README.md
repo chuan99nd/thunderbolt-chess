@@ -10,7 +10,7 @@ rule).
 
 | File | Contents |
 | --- | --- |
-| `core.c` | all the logic: board, tables, move generation, make and unmake, adjudication, perft |
+| `core.c` | all the logic: board, tables, move generation, make and unmake, adjudication, perft; and the bulk interface: packed positions and the replay of stored games |
 | `__init__.py` | builds and loads the core; the `Position` class |
 | `_build/` | compiled cores, git-ignored, one per source hash |
 
@@ -22,6 +22,11 @@ rule).
   [docs/GLOSSARY.md](../../../docs/GLOSSARY.md).
 - `Position.push` refuses an illegal move; inside the core, `make` trusts
   its caller.
+- `rules.core` is the loaded library, for callers that pass whole arrays
+  (the `data` module). Its bulk functions take addresses and trust them,
+  keep no state between calls, and so may run on several threads.
+- A packed position (`Position.pack`) is specified in
+  [data/README.md](../../../data/README.md); it drops the move number.
 
 ## Building
 

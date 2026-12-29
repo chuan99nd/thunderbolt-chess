@@ -14,6 +14,7 @@ Shared vocabulary. Add a term the first time it causes confusion.
 | Ply | One move by one side. "Move" in this repo means one ply unless stated otherwise. |
 | FEN | Text encoding of a position. Xiangqi engines use a chess-like FEN with piece letters such as `K A B N R C P` (elephant as `B`, horse as `N`); we use Fairy-Stockfish's dialect: upper case for Red, `w` when Red is to move, then the plies since the last capture and the move number. |
 | Move text | Four characters, files `a`–`i` and ranks `0`–`9` counted from Red's side, for example `h2e2`. As an integer a move is `from * 90 + to`, with squares numbered `rank * 9 + file`. |
+| Packed position | A position in 13 to 29 bytes: occupancy bits, side to move, capture clock, 4 bits per piece. Specified in `data/README.md`. |
 | Perft | Count of leaf nodes of the legal-move tree to a given depth. The standard correctness test for move generation. |
 | Perpetual check / chase | Repeating a position by endless checking or chasing; restricted by the rules; ours are in D-020. |
 

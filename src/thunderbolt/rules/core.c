@@ -5,6 +5,9 @@
  * is file "a". A piece is type | colour << 3, with Red = 0 and Black = 1.
  * A move is from | to << 7 inside this file and from * 90 + to at the API.
  *
+ * The last section is the bulk interface: packed positions and the replay of
+ * stored games, for callers that hand over whole arrays (the data module).
+ *
  * Build with -DTB_DEBUG for work counters and self-checks. Without it they
  * compile to nothing, so the release build pays no cost for them.
  */
@@ -115,6 +118,9 @@ static uint8_t HATT_N[90], HATT_T[90][8][2];   /* leg, from: horses attacking sq
 static uint8_t PAWN_N[2][90], PAWN_T[2][90][3];
 static uint64_t ZOBRIST[16][90], ZOBRIST_SIDE;
 static const int8_t STEP[4] = {-1, 1, -9, 9};
+static uint8_t START_BOARD[90];
+static const uint8_t BACK_RANK[9] = {ROOK, HORSE, ELEPHANT, ADVISOR, KING,
+                                     ADVISOR, ELEPHANT, HORSE, ROOK};
 
 static uint64_t splitmix64(uint64_t *s) {
     uint64_t z = (*s += 0x9E3779B97F4A7C15ULL);
@@ -171,6 +177,18 @@ __attribute__((constructor)) static void init_tables(void) {
             if (on_board(r + fwd, f)) PAWN_T[c][sq][PAWN_N[c][sq]++] = (uint8_t)(sq + 9 * fwd);
             if (crossed && f > 0) PAWN_T[c][sq][PAWN_N[c][sq]++] = (uint8_t)(sq - 1);
             if (crossed && f < 8) PAWN_T[c][sq][PAWN_N[c][sq]++] = (uint8_t)(sq + 1);
+        }
+    }
+    for (int f = 0; f < 9; f++) {
+        START_BOARD[f] = PIECE(BACK_RANK[f], RED);
+        START_BOARD[81 + f] = PIECE(BACK_RANK[f], BLACK);
+        if (f % 2 == 0) {
+            START_BOARD[27 + f] = PIECE(PAWN, RED);
+            START_BOARD[54 + f] = PIECE(PAWN, BLACK);
+        }
+        if (f == 1 || f == 7) {
+            START_BOARD[18 + f] = PIECE(CANNON, RED);
+            START_BOARD[63 + f] = PIECE(CANNON, BLACK);
         }
     }
     uint64_t seed = 0x7468756E646572ULL; /* fixed: keys are stable across runs */
@@ -366,6 +384,22 @@ static uint64_t perft(Pos *p, int depth) {
 
 static const char PIECE_CHARS[] = " KABNRCP";
 
+/* Completes a root whose board, kings and turn are set. Returns 0, -5 or -6. */
+static int finish_root(Pos *p, long clock, long fullmove) {
+    if (clock < 0 || clock > 60000 || fullmove < 1) return -5;
+    p->root_turn = p->turn;
+    p->root_fullmove = (uint32_t)fullmove;
+    uint64_t key = p->turn == BLACK ? ZOBRIST_SIDE : 0;
+    for (int sq = 0; sq < 90; sq++)
+        if (p->board[sq]) key ^= ZOBRIST[p->board[sq]][sq];
+    p->st[0].key = key;
+    p->st[0].rule = (uint16_t)clock;
+    /* the side that just moved may not have left its king attacked */
+    if (in_check(p, p->turn ^ 1)) return -6;
+    p->st[0].check = (uint8_t)in_check(p, p->turn);
+    return 0;
+}
+
 /* Returns 0, or a negative code naming what is wrong with the text. */
 int tb_set_fen(Pos *p, const char *fen) {
     memset(p, 0, offsetof(Pos, st) + sizeof(State));
@@ -415,18 +449,7 @@ int tb_set_fen(Pos *p, const char *fen) {
     if (*s) clock = strtol(s, &end, 10), s = end;
     while (*s == ' ') s++;
     if (*s) fullmove = strtol(s, &end, 10);
-    if (clock < 0 || clock > 60000 || fullmove < 1) return -5;
-    p->root_turn = p->turn;
-    p->root_fullmove = (uint32_t)fullmove;
-    uint64_t key = p->turn == BLACK ? ZOBRIST_SIDE : 0;
-    for (int sq = 0; sq < 90; sq++)
-        if (p->board[sq]) key ^= ZOBRIST[p->board[sq]][sq];
-    p->st[0].key = key;
-    p->st[0].rule = (uint16_t)clock;
-    /* the side that just moved may not have left its king attacked */
-    if (in_check(p, p->turn ^ 1)) return -6;
-    p->st[0].check = (uint8_t)in_check(p, p->turn);
-    return 0;
+    return finish_root(p, clock, fullmove);
 }
 
 /* Writes the position as text; `out` needs room for 128 bytes. */
@@ -543,4 +566,188 @@ int tb_outcome(Pos *p) {
     if (p->st[p->ply].rule >= TB_RULE_LIMIT) return DRAW | R_MOVE_LIMIT << 4;
     if (insufficient_material(p)) return DRAW | R_INSUFFICIENT_MATERIAL << 4;
     return repetition(p);
+}
+
+/* ---- bulk interface: packed positions --------------------------------- */
+
+/*
+ * A packed position is 13 bytes plus one nibble per piece:
+ *   bytes 0-11  bit sq (bit sq % 8 of byte sq / 8) is set where a piece
+ *               stands; bit 90 is set when Black is to move
+ *   byte 12     plies since the last capture, capped at 255
+ *   then        the pieces in square order, 4 bits each, low nibble first
+ * At most 32 pieces, so at most 29 bytes. The move number is not kept.
+ */
+enum { TB_PACKED_HEAD = 13, TB_PACKED_MAX = 29 };
+
+/* The board and its two counters: all a stored game needs to be replayed. */
+typedef struct {
+    uint8_t board[90];
+    uint8_t turn;
+    uint8_t rule;
+} Lite;
+
+/* The occupancy bits: squares 0-63 in *lo, 64-89 in *hi. Little-endian hosts. */
+static inline void packed_occupancy(const uint8_t *in, uint64_t *lo, uint32_t *hi) {
+    memcpy(lo, in, 8);
+    memcpy(hi, in + 8, 4);
+    *hi &= 0x03FFFFFFu;
+}
+
+static inline int packed_pieces(const uint8_t *in) {
+    uint64_t lo;
+    uint32_t hi;
+    packed_occupancy(in, &lo, &hi);
+    return __builtin_popcountll(lo) + __builtin_popcount(hi);
+}
+
+/* Bytes written, or -1 when the board holds more than 32 pieces. */
+int tb_pack(const Pos *p, uint8_t *out) {
+    unsigned rule = p->st[p->ply].rule;
+    int n = 0;
+    memset(out, 0, TB_PACKED_MAX);
+    for (int sq = 0; sq < 90; sq++) {
+        uint8_t pc = p->board[sq];
+        if (!pc) continue;
+        if (n == 32) return -1;
+        out[sq >> 3] |= (uint8_t)(1u << (sq & 7));
+        out[TB_PACKED_HEAD + (n >> 1)] |= (uint8_t)(pc << ((n & 1) * 4));
+        n++;
+    }
+    if (p->turn == BLACK) out[11] |= 1u << 2;
+    out[12] = (uint8_t)(rule > 255 ? 255 : rule);
+    return TB_PACKED_HEAD + (n + 1) / 2;
+}
+
+/* Bytes read, or -1 when the bytes are not a packed position. */
+static inline int unpack_lite(const uint8_t *in, Lite *s) {
+    uint64_t lo;
+    uint32_t hi;
+    packed_occupancy(in, &lo, &hi);
+    int n = __builtin_popcountll(lo) + __builtin_popcount(hi), k = 0, bad = 0;
+    if (n > 32) return -1;
+    const uint8_t *nib = in + TB_PACKED_HEAD;
+    memset(s->board, 0, 90);
+    /* visit only the occupied squares, lowest first */
+    for (; lo; lo &= lo - 1, k++) {
+        uint8_t pc = (nib[k >> 1] >> ((k & 1) * 4)) & 15;
+        bad |= !TYPE(pc);
+        s->board[__builtin_ctzll(lo)] = pc;
+    }
+    for (; hi; hi &= hi - 1, k++) {
+        uint8_t pc = (nib[k >> 1] >> ((k & 1) * 4)) & 15;
+        bad |= !TYPE(pc);
+        s->board[64 + __builtin_ctz(hi)] = pc;
+    }
+    if (bad) return -1;
+    s->turn = in[11] >> 2 & 1;
+    s->rule = in[12];
+    return TB_PACKED_HEAD + (n + 1) / 2;
+}
+
+/* Bytes read, or a negative code: -1 malformed, -3 kings, -6 illegal check. */
+int tb_unpack(Pos *p, const uint8_t *in, size_t avail) {
+    Lite s;
+    if (avail < TB_PACKED_HEAD) return -1;
+    int size = TB_PACKED_HEAD + (packed_pieces(in) + 1) / 2;
+    if ((size_t)size > avail || unpack_lite(in, &s) < 0) return -1;
+    memset(p, 0, offsetof(Pos, st) + sizeof(State));
+    int kings[2] = {0, 0};
+    for (int sq = 0; sq < 90; sq++) {
+        uint8_t pc = s.board[sq];
+        p->board[sq] = pc;
+        if (TYPE(pc) == KING) p->king[COLOR(pc)] = (uint8_t)sq, kings[COLOR(pc)]++;
+    }
+    if (kings[RED] != 1 || kings[BLACK] != 1) return -3;
+    p->turn = s.turn;
+    int code = finish_root(p, s.rule, 1);
+    return code ? code : size;
+}
+
+/*
+ * Finds where each packed position starts in a blob of them laid end to
+ * end. Writes count + 1 offsets and returns count; -1 when the blob does not
+ * end on a boundary, -2 when it holds more than `max` positions.
+ */
+int64_t tb_packed_index(const uint8_t *blob, uint64_t nbytes, uint64_t *offsets, uint64_t max) {
+    uint64_t at = 0, count = 0;
+    while (at < nbytes) {
+        if (count == max) return -2;
+        if (nbytes - at < TB_PACKED_HEAD) return -1;
+        offsets[count++] = at;
+        at += (uint64_t)(TB_PACKED_HEAD + (packed_pieces(blob + at) + 1) / 2);
+    }
+    if (at != nbytes) return -1;
+    offsets[count] = at;
+    return (int64_t)count;
+}
+
+/* ---- bulk interface: decoding ----------------------------------------- */
+
+/*
+ * Each decoded position is written as 90 board bytes (the piece codes of
+ * this file), with its side to move and plies since the last capture in
+ * two parallel arrays. Both functions return 0, or -(i + 1) when sample i
+ * cannot be decoded. Neither keeps state between calls, so they may run on
+ * several threads at once.
+ */
+
+int64_t tb_decode_packed(const uint8_t *blob, const uint64_t *offsets, uint64_t count,
+                         const uint64_t *index, uint64_t n,
+                         uint8_t *boards, uint8_t *turn, uint8_t *rule) {
+    Lite s;
+    for (uint64_t i = 0; i < n; i++) {
+        if (index[i] >= count || unpack_lite(blob + offsets[index[i]], &s) < 0)
+            return -(int64_t)(i + 1);
+        memcpy(boards + i * 90, s.board, 90);
+        turn[i] = s.turn;
+        rule[i] = s.rule;
+    }
+    return 0;
+}
+
+/*
+ * Sample i is game[i] after ply[i] of its moves. Game g owns
+ * moves[offsets[g] .. offsets[g + 1]), in the API encoding, and starts from
+ * the packed position at starts + start[g], or from the opening array when
+ * start[g] is negative. The moves are trusted to be legal: a lot is checked
+ * when it is built. A sample that follows one of the same game at a lower
+ * or equal ply continues from it instead of replaying from the start, so
+ * sorted samples cost one move each.
+ */
+int64_t tb_decode_games(const uint16_t *moves, const uint64_t *offsets, uint64_t n_games,
+                        const int32_t *start, const uint8_t *starts,
+                        const uint32_t *game, const uint32_t *ply, uint64_t n,
+                        uint8_t *boards, uint8_t *turn, uint8_t *rule) {
+    Lite s;
+    uint64_t current = UINT64_MAX;
+    uint32_t done = 0;
+    for (uint64_t i = 0; i < n; i++) {
+        uint64_t g = game[i];
+        uint32_t want = ply[i];
+        if (g >= n_games || want > offsets[g + 1] - offsets[g]) return -(int64_t)(i + 1);
+        if (g != current || want < done) {
+            if (start[g] < 0) {
+                memcpy(s.board, START_BOARD, 90);
+                s.turn = RED, s.rule = 0;
+            } else if (unpack_lite(starts + start[g], &s) < 0) {
+                return -(int64_t)(i + 1);
+            }
+            current = g, done = 0;
+        }
+        const uint16_t *mv = moves + offsets[g];
+        for (; done < want; done++) {
+            unsigned m = mv[done];
+            if (m >= 8100) return -(int64_t)(i + 1);
+            unsigned from = m / 90, to = m % 90;
+            s.rule = s.board[to] ? 0 : (uint8_t)(s.rule + (s.rule < 255));
+            s.board[to] = s.board[from];
+            s.board[from] = 0;
+            s.turn ^= 1;
+        }
+        memcpy(boards + i * 90, s.board, 90);
+        turn[i] = s.turn;
+        rule[i] = s.rule;
+    }
+    return 0;
 }

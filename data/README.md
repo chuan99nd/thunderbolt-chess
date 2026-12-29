@@ -76,9 +76,10 @@ Add a kind when a lot does not fit; do not stretch an existing one.
 
 - **Immutable.** A lot or recipe is never edited after it is registered. Any
   change — one more file, one different weight — is a new ID.
-- **Stored in a model-neutral form.** Lots hold positions and games in plain
-  notation, not tensors. Turning them into a model's input is derived and
-  versioned in code, so two architectures can train on the *same* lot. A
+- **Stored in a model-neutral form.** Lots hold games and positions in the
+  compact binary schemas below (D-023), not tensors. Turning them into a
+  model's input is derived and versioned in code, so two architectures can
+  train on the *same* lot. A
   model family that cannot use a lot (a move-sequence model given stand-alone
   positions) is a stated difference between arms, not a silent one.
 - **Lineage travels with the model.** Every run record and every checkpoint
@@ -102,6 +103,68 @@ Add a kind when a lot does not fit; do not stretch an existing one.
   `data/eval/`, are never read by training code, and every lot is
   de-duplicated against them when it is built.
 - **Generated on the laptop when possible**; cost is logged in the manifest.
+- **Games from evaluation matches are never training data.** They start
+  from the frozen opening suite, so training on them is training on the
+  test (INV-8). Games kept for training come from matches run for that
+  purpose, from other openings.
+
+## File formats
+
+Two schemas (D-023), written and read by `thunderbolt.data.lots`. Every
+file is a flat little-endian array; `format.json` names the schema, the
+counts and the columns, and is written last, so a directory without it is
+an unfinished lot. Squares are `rank * 9 + file` and a move is
+`from * 90 + to`, as in the rules engine; a piece code is its type 1–7
+(K A B N R C P) plus 8 for Black.
+
+### `games-v1` — games as move sequences
+
+| File | Contents | Size |
+| --- | --- | --- |
+| `moves.bin` | every move of every game, end to end, `u16` | 2 bytes per ply |
+| `games.bin` | per game: outcome `u8`, reason `u8`, plies `u16`, start `i32` | 8 bytes per game |
+| `starts.bin` | packed start positions of the games that do not begin from the opening array; `start` is the byte offset, or −1 | 13–29 bytes each |
+| `ply.<name>.bin` | an optional label per ply, aligned with `moves.bin` | as declared |
+| `game.<name>.bin` | an optional value per game | as declared |
+
+Used for `games-human`, `games-engine`, `games-selfplay`, for opening
+lines, and for endgame or tactical studies that come with a solution: the
+study is the start position and the solution is the moves. A position
+inside a game is not stored; it is rebuilt by replaying, so it has its full
+history.
+
+The outcome and reason are those of the rules engine. A game the rules
+leave open is either unfinished (an opening line, a solution) or carries
+reason 15, *adjudicated*: the source ended it. The writer replays every
+game and refuses an illegal move, a move after the end, or a result the
+rules contradict.
+
+### `positions-v1` — stand-alone positions
+
+| File | Contents | Size |
+| --- | --- | --- |
+| `positions.bin` | packed positions, end to end | 13 bytes + half a byte per piece |
+| `position.<name>.bin` | an optional label per position | as declared |
+
+A packed position is 12 bytes of occupancy (bit 90 set when Black is to
+move), 1 byte of plies since the last capture (at most 255), then 4 bits
+per piece in square order. It has no history and no move number. Used for
+`positions-endgame`, `positions-tactics` and `positions-distill` where no
+game leads to the position.
+
+### What the formats do not hold yet
+
+Added when the first lot needs them, as a new column kind or a new schema
+version: several candidate moves with scores per ply, labels on only some
+plies, and text such as a study's name or a game's source.
+
+### Reading speed
+
+Decoding happens inside the C core, a whole batch per call, so it is not
+expected to limit training; the figures are in D-023. A move-sequence model
+reads `moves.bin` directly. The NNUE family, whose network is small enough
+to consume millions of positions per second, will need its feature indices
+written by the same decoder; that is not built.
 
 `runs/` (git-ignored) holds checkpoints and logs of training runs; each
 run directory carries the same provenance record.

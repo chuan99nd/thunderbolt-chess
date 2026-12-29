@@ -15,9 +15,8 @@ exit gate (the owner's review of vision and invariants) is still open
 - Rules engine built ([README](../src/thunderbolt/rules/README.md), D-019):
   a C core, tested against Fairy-Stockfish, with a debug build.
   **Perpetual chase is not implemented** (D-020).
-- Model families chosen (D-022); data schema and hypotheses were only
-  discussed in chat. Monitor step M1, the run-record writer, is built.
-  No model or data yet. No money spent.
+- Model families chosen (D-022); lot file formats built (D-023). Monitor
+  step M1 built. No model, no lot, no money spent.
 
 ## Next
 
@@ -60,6 +59,7 @@ repeated here.
 | 2026-12-29 | Independent review: 13 contradictions fixed, framework chosen | D-015, D-016, D-017, [L-008](../lessons/L-008-green-tests-are-not-consistent-docs.md) |
 | 2026-12-29 | Rules engine agrees with the reference on moves and game end, chase excepted | `uv run pytest` and `uv run pytest -m slow`, 2026-12-29 |
 | 2026-12-29 | Rules engine speed, exploratory: 84.5 M perft leaf nodes/s (median of 5, range 84.0–85.5), laptop | perft 5 from the start position, release build, 2026-12-29; no run record |
+| 2026-12-29 | Lot decoding, exploratory: 10.3 M positions/s in random order on one core (median of 7, range 10.2–10.5) | D-023; run `20261229T040512189536-benchmark-3386019` |
 
 ## Known unverified statements
 

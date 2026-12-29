@@ -6,7 +6,9 @@ readme = "README.md"
 requires-python = ">=3.12"
 # Runtime dependencies are added when the first module that needs them lands
 # (INV-10). The ML framework is PyTorch (D-015), added at monitoring step M4.
-dependencies = []
+dependencies = [
+    "numpy>=2",
+]
 
 [dependency-groups]
 dev = [

@@ -76,6 +76,7 @@ def _build(debug: bool) -> Path:
 def _load() -> ctypes.CDLL:
     lib = ctypes.CDLL(str(_build(os.environ.get(DEBUG_ENV) == "1")))
     pos, moves = ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint16)
+    ptr, u64 = ctypes.c_void_p, ctypes.c_uint64
     signatures = {
         "tb_pos_size": (ctypes.c_size_t, []),
         "tb_set_fen": (ctypes.c_int, [pos, ctypes.c_char_p]),
@@ -90,6 +91,14 @@ def _load() -> ctypes.CDLL:
         "tb_push": (ctypes.c_int, [pos, ctypes.c_uint16]),
         "tb_pop": (ctypes.c_int, [pos]),
         "tb_outcome": (ctypes.c_int, [pos]),
+        "tb_pack": (ctypes.c_int, [pos, ctypes.c_char_p]),
+        "tb_unpack": (ctypes.c_int, [pos, ctypes.c_char_p, ctypes.c_size_t]),
+        "tb_packed_index": (ctypes.c_int64, [ptr, u64, ptr, u64]),
+        "tb_decode_packed": (ctypes.c_int64, [ptr, ptr, u64, ptr, u64, ptr, ptr, ptr]),
+        "tb_decode_games": (
+            ctypes.c_int64,
+            [ptr, ptr, u64, ptr, ptr, ptr, ptr, u64, ptr, ptr, ptr],
+        ),
         "tb_debug_enabled": (ctypes.c_int, []),
         "tb_counter_count": (ctypes.c_int, []),
         "tb_counters": (None, [ctypes.POINTER(ctypes.c_uint64)]),
@@ -105,6 +114,11 @@ def _load() -> ctypes.CDLL:
 
 _lib = _load()
 _POS_SIZE = _lib.tb_pos_size()
+_PACKED_MAX = 29
+
+# The loaded core, for callers that hand it whole arrays (the data module).
+# Its bulk functions take addresses and trust them; see core.c for each one.
+core = _lib
 
 
 def move_to_text(move: int) -> str:
@@ -139,6 +153,28 @@ class Position:
         other._buf = ctypes.create_string_buffer(self._buf.raw, _POS_SIZE)
         other._moves = (ctypes.c_uint16 * _MAX_MOVES)()
         return other
+
+    @classmethod
+    def unpack(cls, data: bytes) -> Position:
+        """The position :meth:`pack` wrote, read from the front of ``data``."""
+        self = cls.__new__(cls)
+        self._buf = ctypes.create_string_buffer(_POS_SIZE)
+        self._moves = (ctypes.c_uint16 * _MAX_MOVES)()
+        code = _lib.tb_unpack(self._buf, data, len(data))
+        if code < 0:
+            raise ValueError(f"invalid packed position (code {code})")
+        return self
+
+    def pack(self) -> bytes:
+        """The board, side to move and capture clock in 13 to 29 bytes.
+
+        The move number is not kept, and a clock above 255 is stored as 255.
+        """
+        out = ctypes.create_string_buffer(_PACKED_MAX)
+        size = _lib.tb_pack(self._buf, out)
+        if size < 0:
+            raise ValueError("more than 32 pieces cannot be packed")
+        return out.raw[:size]
 
     def fen(self) -> str:
         out = ctypes.create_string_buffer(128)
