@@ -26,7 +26,7 @@ All of it runs on the laptop at zero cost.
   Contract in [MONITORING.md](MONITORING.md); build order M1–M8 in
   [MONITORING_PLAN.md](MONITORING_PLAN.md) section 7.
 - Rules engine: board, move generation, game end, the declared repetition
-  ruleset (Q-004).
+  ruleset (D-020).
 - Arena: match runner, paired openings, budget enforcement, full game records.
 - Frozen opening suite, versioned and hashed.
 - Rating and statistics: Elo with pair-level intervals, round-robin fit,

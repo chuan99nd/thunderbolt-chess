@@ -44,7 +44,7 @@ similar are proxies (section 6).
   (INV-8). Deterministic players replay identical games, so diversity must
   come from the suite, not from luck.
 - **Declared rules.** Repetition, perpetual check/chase and move-limit
-  adjudication follow one written ruleset (open question Q-004), identical for
+  adjudication follow one written ruleset (D-020), identical for
   all players.
 - **Seeded.** Every source of randomness has a recorded seed.
 - **Complete records.** Every game is stored (moves, result, termination

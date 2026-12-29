@@ -19,6 +19,7 @@ outside the project can read it.
 | [L-006](L-006-the-price-list-lacked-the-number-that-mattered.md) | The price list did not contain the number that mattered | prices verified |
 | [L-007](L-007-copies-of-a-fact-drift.md) | A fact written in five places goes stale in one | applied once |
 | [L-008](L-008-green-tests-are-not-consistent-docs.md) | Ten green tests, thirteen contradictions | verified once |
+| [L-009](L-009-size-the-reference-before-promising-to-match-it.md) | Size the reference before promising to match it | unresolved |
 
 ## Writing a lesson
 

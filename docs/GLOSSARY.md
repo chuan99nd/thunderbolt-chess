@@ -12,14 +12,16 @@ Shared vocabulary. Add a term the first time it causes confusion.
 | River | The gap between ranks 5 and 6. Elephants cannot cross; Soldiers gain sideways moves after crossing. |
 | Flying general | The two Generals may never face each other on an open file. |
 | Ply | One move by one side. "Move" in this repo means one ply unless stated otherwise. |
-| FEN | Text encoding of a position. Xiangqi engines use a chess-like FEN with piece letters such as `K A B N R C P` (elephant as `B`, horse as `N`); the exact dialect is fixed when the rules engine is written. |
+| FEN | Text encoding of a position. Xiangqi engines use a chess-like FEN with piece letters such as `K A B N R C P` (elephant as `B`, horse as `N`); we use Fairy-Stockfish's dialect: upper case for Red, `w` when Red is to move, then the plies since the last capture and the move number. |
+| Move text | Four characters, files `a`–`i` and ranks `0`–`9` counted from Red's side, for example `h2e2`. As an integer a move is `from * 90 + to`, with squares numbered `rank * 9 + file`. |
 | Perft | Count of leaf nodes of the legal-move tree to a given depth. The standard correctness test for move generation. |
-| Perpetual check / chase | Repeating a position by endless checking or chasing; restricted by the rules, details vary by ruleset (Q-004). |
+| Perpetual check / chase | Repeating a position by endless checking or chasing; restricted by the rules; ours are in D-020. |
 
-Reference perft counts from the start position, recalled from memory and
-therefore `UNVERIFIED` — confirm against an independent engine before using
-them as a test oracle (INV-5): depth 1 = 44, depth 2 = 1,920,
-depth 3 = 79,666, depth 4 = 3,290,240.
+Perft counts from the start position: depth 1 = 44, depth 2 = 1,920,
+depth 3 = 79,666, checked against `pyffish` 0.0.91 on every test run
+(`tests/test_rules.py`); depth 4 = 3,290,240, checked by the slow tests.
+Depth 5 = 133,312,995 comes from our own engine and is `UNVERIFIED`
+against the reference.
 
 ## Measurement
 

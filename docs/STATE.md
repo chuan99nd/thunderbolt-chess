@@ -5,29 +5,40 @@ it last. Keep it to one screen: history belongs in git, detail in the linked
 files.
 
 **Last updated:** 2026-12-29
-**Phase:** 0 — Scaffold (exit gate pending the owner's review)
+**Phase:** 1 — Instruments, started at the owner's instruction; the Phase 0
+exit gate (the owner's review of vision and invariants) is still open
 
 ## Now
 
 - Scaffold written: agent guide, vision, 13 invariants, methodology, compute
   budget, monitoring contract and build plan, decision process, roadmap,
   templates, integrity tests.
-- No model, no data, no rules engine, no monitor code yet. No money spent.
+- Rules engine built ([README](../src/thunderbolt/rules/README.md), D-019):
+  a C core, tested against Fairy-Stockfish, with a debug build.
+  **Perpetual chase is not implemented** (D-020).
+- No model, no data, no monitor code yet. No money spent.
 
 ## Next
 
 1. Owner reviews [VISION.md](VISION.md) and [INVARIANTS.md](INVARIANTS.md)
    (INV-12 and INV-13 came from D-005; INV-2 was reworded in D-016), and
-   answers Q-001 and Q-004 in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
-2. Start Phase 1 ([ROADMAP.md](ROADMAP.md)) with the `monitor` module,
-   steps M1–M8 of [MONITORING_PLAN.md](MONITORING_PLAN.md); PyTorch is added
-   at M4 (D-015). Then the rules engine, validated by perft against an
-   independent reference (INV-5).
+   answers Q-001 in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
+2. Rules engine: implement perpetual chase and test it against the
+   reference (D-020, L-009).
+3. Rules engine: the optimization series of D-021. Its benchmark must
+   write a run record (INV-12): monitor step M1 first, or hand-written
+   records if the owner accepts them; not decided. Untried: occupancy-table
+   sliders, piece lists, legality without make and unmake, compiler flags,
+   a batch interface across the Python boundary.
+4. The `monitor` module, steps M1–M8 of
+   [MONITORING_PLAN.md](MONITORING_PLAN.md); PyTorch is added at M4
+   (D-015).
 
 ## Blocked
 
-- Nothing blocks the start of Phase 1. Q-004 (repetition ruleset) is needed
-  before the arena's game-end logic; Q-001 before Phase 2.
+- Nothing blocks Phase 1. Perpetual chase is needed before any arena
+  result is registered; Q-001 before Phase 2.
+- A C compiler on Colab is `UNVERIFIED` (D-019); check in the first session.
 
 ## Current baselines
 
@@ -47,6 +58,8 @@ repeated here.
 | 2026-12-29 | Phase 0 scaffold created | `uv run pytest`, 2026-12-29 |
 | 2026-12-29 | Colab pricing verified; cap ≈ 600–700 compute units | [COMPUTE.md](COMPUTE.md) section 4 |
 | 2026-12-29 | Independent review: 13 contradictions fixed, framework chosen | D-015, D-016, D-017, [L-008](../lessons/L-008-green-tests-are-not-consistent-docs.md) |
+| 2026-12-29 | Rules engine agrees with the reference on moves and game end, chase excepted | `uv run pytest` and `uv run pytest -m slow`, 2026-12-29 |
+| 2026-12-29 | Rules engine speed, exploratory: 84.5 M perft leaf nodes/s (median of 5, range 84.0–85.5), laptop | perft 5 from the start position, release build, 2026-12-29; no run record |
 
 ## Known unverified statements
 
@@ -59,6 +72,9 @@ Everything tagged `UNVERIFIED` in the docs, to be cleared in Phase 1–2:
   ([MONITORING_PLAN.md](MONITORING_PLAN.md), step M9).
 - Plies per game and effective FLOP/s used in the worked budget estimate
   ([COMPUTE.md](COMPUTE.md) section 7).
-- Reference perft counts ([GLOSSARY.md](GLOSSARY.md)).
+- Perft depth 5 from the start position ([GLOSSARY.md](GLOSSARY.md)).
 - Engine labelling as the cheapest data route, and Pikafish's licence
   ([OPEN_QUESTIONS.md](OPEN_QUESTIONS.md), Q-003, Q-006).
+- Which federation's chase rules the reference follows; a C compiler on
+  Colab; and that rules-engine speed matters to strength per compute
+  (D-019, D-020, D-021).

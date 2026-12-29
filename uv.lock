@@ -39,6 +39,38 @@ wheels = [
 ]
 
 [[package]]
+name = "pyffish"
+version = "0.0.91"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/6b/8a/a859fdcab80d556aca5747871929f3aa5af3b9d48a2e13601f0983e05354/pyffish-0.0.91.tar.gz", hash = "sha256:2374e345cb0ea8bbd0331df7caa29bba6c04f28dce19823854495b4bb96f4f5e", size = 322995, upload-time = "2026-11-15T16:06:55.312Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/55/8e/3cc5c5c0c43534476c68f6c9b2db845a39adc7f9358894cf8b68e1bcaf1a/pyffish-0.0.91-cp312-cp312-macosx_10_14_x86_64.whl", hash = "sha256:2160898a012efddd3dab5ac39b5c340bc8a113c1f421fe4c6807e9da1c6a3d01", size = 579797, upload-time = "2026-11-15T16:06:07.395Z" },
+    { url = "https://files.pythonhosted.org/packages/24/62/403fc48180197c7fb77c865c1788b38f3f375ea5ca2c287d2e62759a8a53/pyffish-0.0.91-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:23b192ba48e0374a2e9b116576b1937c077ccad2890f28ca6d835fa1ff378c87", size = 560425, upload-time = "2026-11-15T16:06:08.833Z" },
+    { url = "https://files.pythonhosted.org/packages/2c/2a/6d6a421de8ac38b58808395938c008485cec947fc904d13414f292b54e0d/pyffish-0.0.91-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:3c140dee14368c61c765e2f1f7b40103be37e63cea3a8dbbad7ad3c48a362c1f", size = 5776529, upload-time = "2026-11-15T16:06:11.273Z" },
+    { url = "https://files.pythonhosted.org/packages/9c/05/b8074f5947ec9f677d5dfe2a6095fa0727ad38e76932fc98a5c1a5a4cc38/pyffish-0.0.91-cp312-cp312-win_amd64.whl", hash = "sha256:66da0e5ec674a952f39bed033e9587fe5150c5650053d060efae001f2cd2f00c", size = 583806, upload-time = "2026-11-15T16:06:12.994Z" },
+    { url = "https://files.pythonhosted.org/packages/e1/71/70f7c4517f3f5369c101d69a4f5f9454ed3f0436330d08d6707b6974cd9d/pyffish-0.0.91-cp313-cp313-macosx_10_14_x86_64.whl", hash = "sha256:dccf7286eab2d50b9b4c83c21027b68ea2c9abb58836a4937eb5b8c2f6b05bbb", size = 579800, upload-time = "2026-11-15T16:06:14.525Z" },
+    { url = "https://files.pythonhosted.org/packages/fb/a5/18f58ddefa3453abf4d58f5433906f9c9331908cc0ed7a014a7363dcdf20/pyffish-0.0.91-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:455d00e4e0f6cafadc019ffe117ec91425dc10e824f63aa8efb82589b0b504bc", size = 560429, upload-time = "2026-11-15T16:06:16.065Z" },
+    { url = "https://files.pythonhosted.org/packages/7e/b0/10ca9b963c2fa6347d1fe940931d98d9a3dda079dc6a82a04f95c80ec333/pyffish-0.0.91-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:5a2002e42f7049d1f63ee0c13d4127684388957a7dcc3b5c275f7f98e602b249", size = 5776593, upload-time = "2026-11-15T16:06:17.921Z" },
+    { url = "https://files.pythonhosted.org/packages/0c/ce/e491a454455e8036ebb0a727f7250419b9f1069f503a943d4e069a709104/pyffish-0.0.91-cp313-cp313-win_amd64.whl", hash = "sha256:d8bac90605c5f77a6b25cfec8e61a1b588ec46486a43f18375b3c00f99a6a9c9", size = 583807, upload-time = "2026-11-15T16:06:19.547Z" },
+    { url = "https://files.pythonhosted.org/packages/d6/b5/975a77dcf006c57b2104e9a70928f2d895f39c1aaa1dc7b63aa4580d0e94/pyffish-0.0.91-cp314-cp314-macosx_10_15_x86_64.whl", hash = "sha256:f1d011fc5c52509c6edd1c8436f7c7dd0e82be35f5b6a3e07ceec0737f6a235e", size = 580031, upload-time = "2026-11-15T16:06:20.983Z" },
+    { url = "https://files.pythonhosted.org/packages/aa/02/0d38b69ceb6e03c4917773c57a6ef7b21a0528b45eb7c610da27e5afb8ad/pyffish-0.0.91-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:c9604249bdda8f661612824e95da92fcfd79479422ebe04b1fe8744628c682a3", size = 560407, upload-time = "2026-11-15T16:06:22.808Z" },
+    { url = "https://files.pythonhosted.org/packages/3e/9d/8f8e32fd225844ff16fed22bad4f6163ec63c62603d3a08f3cd16822591d/pyffish-0.0.91-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:f95bbe348ad40be969677badcf7fee520798377929081b9073cdb7dc2def830f", size = 5776324, upload-time = "2026-11-15T16:06:25.102Z" },
+    { url = "https://files.pythonhosted.org/packages/9c/50/7aca0e7b31a4a10be2a86019bd86d6fac6bf26b6c3f539366d89e75fce7a/pyffish-0.0.91-cp314-cp314-win_amd64.whl", hash = "sha256:dc463157c89cece8d5022adde7ad10e0446686c05f39029fd02a735dadd1d8b3", size = 600519, upload-time = "2026-11-15T16:06:32.907Z" },
+    { url = "https://files.pythonhosted.org/packages/3f/b1/67b4f14b037fd3c12a6050d2e1d1d31632d0a50a67fcfb528d7af11e03c3/pyffish-0.0.91-cp314-cp314t-macosx_10_15_x86_64.whl", hash = "sha256:e8647ca9c7c85a0c22043a70813d9bc4ea09e658f2171ad4cb80884206660e09", size = 580357, upload-time = "2026-11-15T16:06:26.712Z" },
+    { url = "https://files.pythonhosted.org/packages/65/e5/0564aaa8af59a25fd11a6c7f0a3312da3ed33cac3cbfb7de2ab41e72264c/pyffish-0.0.91-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:ad326330b7e1387e6d81dd5cf31d04de21e9e0b8b5c7b291f50435697c8e2998", size = 560681, upload-time = "2026-11-15T16:06:27.948Z" },
+    { url = "https://files.pythonhosted.org/packages/50/6f/6233d3dc03bb442de6cb5d9d52778643c17aa14613d073f533a817638a51/pyffish-0.0.91-cp314-cp314t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:a27645c5aeefb6afaf137b0ad39b576b950eb1d5f0eb5f3f901df40850816589", size = 5778283, upload-time = "2026-11-15T16:06:30.111Z" },
+    { url = "https://files.pythonhosted.org/packages/15/39/388986fb9243d6ab1302b0ba027b8d6f11f2df1318a3004fb6cc0f6cf3a3/pyffish-0.0.91-cp314-cp314t-win_amd64.whl", hash = "sha256:2237bf70891312e5b66877c69a1ae9eb730eb5e51c4fc48b28b71f66d8d668a0", size = 600883, upload-time = "2026-11-15T16:06:31.422Z" },
+    { url = "https://files.pythonhosted.org/packages/76/76/3e4b066a51bc3d1797e317f6cc4176127d7ccebdb6aca7b8859ce7c2f748/pyffish-0.0.91-cp315-cp315-macosx_10_15_x86_64.whl", hash = "sha256:8247a2bf1a44481468108350055905e9f461c2001e5bd773390b65d6ac9606cb", size = 580030, upload-time = "2026-11-15T16:06:34.291Z" },
+    { url = "https://files.pythonhosted.org/packages/b7/8f/de062fd324001cd40451abee600b218569384465e1bb176a95b0d39227cd/pyffish-0.0.91-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:fb6b6180c0f0da7400b40bea44757942a8786e15f49319a815011689a382ac63", size = 560765, upload-time = "2026-11-15T16:06:35.726Z" },
+    { url = "https://files.pythonhosted.org/packages/fb/57/7aead92395a63123a74d81477492d8c47efe258ffead88109b0231fab32f/pyffish-0.0.91-cp315-cp315-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:67aac6beae451cc475276572b08d1a72671efb92fab33e1dfb16f94b8ce1a5d8", size = 5778426, upload-time = "2026-11-15T16:06:37.527Z" },
+    { url = "https://files.pythonhosted.org/packages/14/56/ce1f7446e9af020e68ff3b7c200ca3171b62d6168c7d09d8fbc56518b82b/pyffish-0.0.91-cp315-cp315-win_amd64.whl", hash = "sha256:95b7a5f05a91a77702ea6601767fa51d0c9d320865c71b64fa7ebab6d79886b1", size = 600513, upload-time = "2026-11-15T16:06:46.067Z" },
+    { url = "https://files.pythonhosted.org/packages/aa/ea/4341607b6d45a700d8893550e681392efac96c996ada1aeed7f5ce985103/pyffish-0.0.91-cp315-cp315t-macosx_10_15_x86_64.whl", hash = "sha256:bbb154ce34235e0d66427f5e2a9491571221e29b6e40562417dff62cb642ca91", size = 580356, upload-time = "2026-11-15T16:06:39.106Z" },
+    { url = "https://files.pythonhosted.org/packages/8c/3c/e6e21630afa20293ef2528230399dc4fa1ec10b670cff0578032497c232d/pyffish-0.0.91-cp315-cp315t-macosx_11_0_arm64.whl", hash = "sha256:529d29b59daa3f419538c67247fbef0e9f88c63065fe49a77cac4ea8bac949b2", size = 561000, upload-time = "2026-11-15T16:06:40.578Z" },
+    { url = "https://files.pythonhosted.org/packages/bc/03/f0cd2d777c934b8801a7b3a9e08e3e6b2a418fa97c4b2516c0514490f4e7/pyffish-0.0.91-cp315-cp315t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:a40a65c80527020c9e4bdae09fc68ab871ea2eb3c5bd78aefc51ace84f40940e", size = 5779338, upload-time = "2026-11-15T16:06:43.015Z" },
+    { url = "https://files.pythonhosted.org/packages/05/b3/aa85dfac035b60141baccda6356df0603b5b282d169f0095331a5eb893c8/pyffish-0.0.91-cp315-cp315t-win_amd64.whl", hash = "sha256:881acc33bf307228fd1de8d8cdbd8a5beb6d18a58d8ced5261e77cd1075fe2d8", size = 600896, upload-time = "2026-11-15T16:06:44.528Z" },
+]
+
+[[package]]
 name = "pygments"
 version = "2.21.1"
 source = { registry = "https://pypi.org/simple" }
@@ -95,6 +127,7 @@ source = { editable = "." }
 
 [package.dev-dependencies]
 dev = [
+    { name = "pyffish" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -103,6 +136,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "pyffish", specifier = ">=0.0.91" },
     { name = "pytest", specifier = ">=8" },
     { name = "ruff", specifier = ">=0.8" },
 ]

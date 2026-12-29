@@ -34,3 +34,6 @@ runs/
 
 # Local agent settings
 .claude/settings.local.json
+
+# Compiled rules core, rebuilt from source on import
+_build/

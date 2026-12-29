@@ -12,7 +12,7 @@ it alone.
 | Q-001 | What does "LLM" mean for this project? | owner | Phase 2 |
 | Q-002 | Numeric budget tiers (FLOPs per move, training FLOPs) | owner, on agent's proposal | Phase 2 |
 | Q-003 | Source of training data | owner, on agent's proposal | Phase 2 |
-| Q-004 | Xiangqi ruleset for repetition and adjudication | owner, on agent's proposal | Phase 1 (arena) |
+| Q-004 | Xiangqi ruleset for repetition and adjudication | resolved → D-020 (as Fairy-Stockfish rules it) | — |
 | Q-005 | ML framework | resolved → D-015 (PyTorch) | — |
 | Q-006 | Anchor opponents beyond the random mover | agent proposes, owner confirms | Phase 3; Phase 1 needs only the random mover |
 | Q-007 | Which Colab runtime to use (pricing and menu: answered, see notes) | agent measures, owner confirms | before first paid run |
@@ -55,11 +55,8 @@ laptop is probably the cheapest route to a usable signal (`UNVERIFIED`).
 
 ### Q-004 — Ruleset
 
-Xiangqi repetition rules (perpetual check, perpetual chase) differ between
-rule bodies and are intricate to implement in full. The arena needs one
-written, testable rule: for example a simplified repetition rule plus a
-move-limit draw. Whatever is chosen applies identically to all players and is
-recorded as a known limitation.
+Resolved → D-020: the game ends as Fairy-Stockfish rules it. Perpetual
+chase is decided but not yet implemented.
 
 ### Q-005 — Framework
 

@@ -17,7 +17,7 @@ Read this table before recording any decision. One row per entry; the
 | D-004 | Paid compute bought Pay As You Go, 100 units at a time; plan on 600 | project | provisional |
 | D-005 | Monitoring and decision coherence become invariants INV-12, INV-13 | invariant | accepted |
 | D-006 | Monitoring stack: own run files, psutil/NVML/macmon, torch.profiler, ncu, matplotlib dashboard | project | provisional; narrowed by D-010 |
-| D-007 | Money against time: every plan has a budget and a deadline; cheapest runtime that meets the deadline | project | accepted |
+| D-007 | Money against time: every plan has a budget and a deadline; cheapest runtime that meets the deadline | project | accepted; narrowed by D-021 |
 | D-008 | Data in `data/` is committed through Git LFS | project | accepted |
 | D-009 | The compute budget is a profile of axes with a budget card; estimate first, then measure | project | accepted |
 | D-010 | No `macmon` on the laptop; Mac metrics from built-in commands only (narrows D-006) | project | accepted |
@@ -29,6 +29,9 @@ Read this table before recording any decision. One row per entry; the
 | D-016 | INV-2 reworded: evidence of the kind that fits the claim | invariant | accepted |
 | D-017 | Corrections from the independent review: gate threshold, one paid-run checklist, state each fact once (narrows D-001) | project | accepted |
 | D-018 | INV-4 reworded: equal budgets are required for a claim of "better", not for every comparison | invariant | accepted |
+| D-019 | The rules engine is our own C core, compiled on import; Fairy-Stockfish (`pyffish`) is the reference | project | accepted |
+| D-020 | Game end follows Fairy-Stockfish's xiangqi rules (answers Q-004) | project | accepted |
+| D-021 | The rules engine is optimised until ideas run out (narrows D-007) | project | accepted |
 
 Status values: `accepted`, `provisional` (in force; revisit at the stated
 point), `superseded by D-nnn`. Either of the first two may be followed by
@@ -408,3 +411,86 @@ Append-only below this line. Keep entries short.
   that was forbidden becomes allowed. D-009 already defined the axes; METHODOLOGY
   still has both sides of a match play at the same tier. No results exist
   yet, so nothing loses comparability. No conflict.
+
+## D-019 — Our own rules engine in C, Fairy-Stockfish as the reference
+
+- **Date:** 2026-12-29 · **By:** owner (chosen in chat, over the agent's
+  recommendation to write it in Python first and measure)
+- **Decision:** `thunderbolt.rules` is our own engine. Its core is one C
+  file, compiled with the system C compiler on first import and called
+  through `ctypes`; the build is cached under a hash of source, flags,
+  compiler and machine, and `THUNDERBOLT_BUILD_DIR` moves the cache to
+  persistent storage on Colab. Fairy-Stockfish, through the `pyffish`
+  package, is the independent reference INV-5 asks for; it is a dev
+  dependency that only tests import. Work counters and self-checks live in
+  a separate debug build ([MONITORING.md](MONITORING.md) section 9). The
+  engine was built before the monitor, at the owner's instruction; the rest
+  of the roadmap's order stands. A C compiler joins the tooling of D-003.
+- **Why:** data validation, the arena, self-play and search all call it,
+  and the owner wants it fast from the start.
+- **Rejected:** Python first (the agent's recommendation: nobody has
+  measured what share of a move the rules engine costs); a Rust core (no
+  Rust toolchain on the laptop, checked 2026-12-29 with `which rustc`);
+  `pyffish` as the engine itself (about 1.6 ms per call through its Python
+  interface — about 3,900 calls in 6.5 s for perft 3 on the laptop, 2026-12-29 —
+  and GPL-3).
+- **Cost, stated plainly:** every machine needs a C compiler (Apple clang
+  17 on the laptop; Colab is `UNVERIFIED`); C is not memory-safe, which is
+  what the debug build's self-checks are for; `pyffish` is GPL-3 (its
+  package metadata, read 2026-12-29), so it is never copied or linked into
+  the package.
+- **Consistency:** serves INV-5; one implementation with no Python fallback
+  (INV-10). The package rule "keep the slow reference version as the test
+  oracle" is met by the external reference instead, and is reworded in the
+  same change. The speed figures so far were taken without a run record
+  and are exploratory (INV-12). No conflict.
+
+## D-020 — Game end follows Fairy-Stockfish's xiangqi rules
+
+- **Date:** 2026-12-29 · **By:** owner, on the agent's proposal. Answers
+  Q-004.
+- **Decision:** a game ends as the reference rules it. A side with no legal
+  move loses, checkmated or stalemated. At the third occurrence of a
+  position, a side that gave check on every move since the first occurrence
+  loses, and likewise a side that chased on every move; otherwise the game
+  is drawn. 100 plies without a capture is a draw. We add one rule: a draw
+  when neither side has a chariot, horse, cannon or soldier, which agrees
+  with the reference's own insufficient-material test.
+- **Not implemented yet:** perpetual chase. Until it is, those games are
+  scored as draws. In 400 repetition-heavy random games the reference
+  named a loser where we said draw in 1 (scratch run, 2026-12-29, not
+  registered). It must be closed before any arena result is registered.
+- **Why:** every case can be checked against an independent engine. The
+  owner asked for modern rules; a federation's full text has no reference
+  to test against, so we could not show an implementation of it correct.
+- **Rejected:** the full WXF or AXF text; a simplified rule with no chase.
+- **Cost, stated plainly:** which federation's text Fairy-Stockfish follows
+  in rare chase cases is `UNVERIFIED`. What we implement is "the rules as
+  Fairy-Stockfish applies them", a known limitation of every result.
+- **Consistency:** gives METHODOLOGY's "one written ruleset, identical for
+  all players" its content. No registered result exists, so nothing loses
+  comparability. No conflict.
+
+## D-021 — The rules engine is optimised until ideas run out
+
+- **Date:** 2026-12-29 · **By:** owner (chosen in chat, over the agent's
+  recommendation to keep D-007's rule)
+- **Decision:** for the rules engine only, D-007's stopping rule does not
+  apply: optimisation continues until no idea is left untested. Every step
+  still goes through INV-12 — baseline, prediction, measurement, verdict —
+  with equality of perft counts against the reference as the guardrail,
+  and a step that does not improve is reverted. Narrows D-007, which holds
+  for everything else.
+- **Why:** the owner treats this module as the project's exercise in
+  hardware-aware optimisation, the second thing the lab exists to teach,
+  and expects it to be called more than any other code.
+- **Cost, stated plainly:** the time spent is not justified by a measured
+  gain in Elo per unit of compute. D-007's test would probably stop
+  earlier.
+- **Consistency:** INV-1 puts work that serves neither strength per compute
+  nor its measurement out of scope. This decision meets it only on the
+  assumption, `UNVERIFIED`, that move generation is a material share of
+  the cost of self-play and search. The vision's second learning goal
+  supports it independently.
+- **Revisit if:** once a model exists, the rules engine measures as a
+  negligible share of time per move.

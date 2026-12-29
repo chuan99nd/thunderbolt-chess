@@ -20,6 +20,7 @@ not confirmed on our own machines is tagged `UNVERIFIED`.
 | Apple metrics | built-in commands only: `sysctl` memory-pressure level, `pmset -g therm`, `torch.mps` memory counters | no third-party tool on the laptop (D-010); GPU activity, power and temperature are therefore not sampled on the Mac |
 | Op-level profiling | `torch.profiler` | per-operator CPU and CUDA time, memory, Chrome-trace export |
 | GPU hardware counters | Nsight Compute (`ncu`), CUDA only, on demand | the only source of SM, cache and memory-bandwidth counters |
+| Rules-engine internals | the debug build of the C core: work counters and self-checks, off by default ([MONITORING.md](MONITORING.md) section 9) | compiled out of normal runs, so they cost nothing there; the counts say which work a speed-up removed |
 | Owner's dashboard | static HTML generated with `matplotlib` | one plotting library for dashboard and report figures; opens offline |
 | Live curves (optional) | TensorBoard, as a second sink of the same writer | mature, offline, built into Colab; copying a run folder is the import |
 
@@ -160,7 +161,7 @@ wall-clock hours. The gate's projection gives cost and duration per runtime:
   deadline cannot otherwise be met — then the plan states the extra cost;
 - optimization effort stops when the saving it can still buy is smaller than
   the time it costs: an optimization must pay for itself within the runs
-  that remain;
+  that remain (the rules engine is exempt, D-021);
 - owner waiting time counts: a run split over sessions records wall-clock
   from first start to last finish, not only compute hours.
 

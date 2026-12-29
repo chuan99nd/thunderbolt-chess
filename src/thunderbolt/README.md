@@ -3,9 +3,8 @@
 The one Python package. All logic lives here; `scripts/` and `notebooks/` only
 call into it.
 
-The package is intentionally empty at the end of Phase 0. Modules are created
-when first needed, each with its first test (INV-10). Do not add placeholder
-files.
+Modules are created when first needed, each with its first test (INV-10).
+Do not add placeholder files.
 
 ## Intended module map
 
@@ -16,7 +15,7 @@ otherwise.
 | Module | Responsibility | Phase |
 | --- | --- | --- |
 | `monitor` | run records, metric log, change verdicts, dashboard ([contract](../../docs/MONITORING.md)) | 1, first |
-| `rules` | board, move generation, game end, repetition ruleset, perft | 1 |
+| [`rules`](rules/README.md) | board, move generation, game end, repetition ruleset, perft; a C core | 1, built |
 | `arena` | play matches between players under an enforced budget tier | 1 |
 | `rating` | Elo, intervals, round-robin fit, sample-size calculation | 1 |
 | `compute` | FLOP counting, benchmarking | 1 |
@@ -50,7 +49,9 @@ rating, compute, monitor: depend on nothing else in the package
   Variation goes into config.
 - **Correct before fast.** Optimize only what a benchmark shows to matter,
   keep the slow reference version as the test oracle, and assert the fast
-  path agrees with it.
+  path agrees with it. The rules engine differs on two points: its oracle
+  is an external engine (D-019), and it is optimized without a stopping
+  rule (D-021).
 - **Determinism.** Every function that uses randomness takes a seed or a
   generator; nothing reads global random state.
 - **Configs are data.** Plain typed dataclasses loaded from YAML; the fully

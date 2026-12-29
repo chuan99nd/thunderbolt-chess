@@ -28,7 +28,9 @@ the resource-efficiency model, the pre-flight gate and the build order are in
 - **Every number has an uncertainty** appropriate to its kind (section 5).
 - **Measure the observer.** Monitoring costs compute. Always-on logging must
   stay under 2% of run time, measured; profiling is on demand only, and
-  profiled runs are never used for timing results.
+  profiled runs are never used for timing results. Instrumentation that
+  cannot stay under that budget is not thinned out: it moves to the debug
+  level, which is absent from normal runs (section 9).
 - **Fail fast.** A run that has gone wrong stops itself (section 6); on paid
   compute a broken run is money burned.
 
@@ -61,7 +63,8 @@ judge a run without access to the machine that produced it.
 ## 3. Metric catalog
 
 Levels: **L0** always on, cheap · **L1** periodic (every N steps, or per
-evaluation) · **L2** on demand (profiling).
+evaluation) · **L2** on demand (profiling) · **D** debug build only,
+compiled out of every normal run (section 9).
 
 ### Training — `train/`
 
@@ -114,6 +117,18 @@ reference at the same budget tier:
 | score by colour, draw rate, game length, termination reasons | L1 |
 | illegal-move attempts (must be zero, or the masked rate if masking is used) | L0 |
 | strength by game phase; error rate against a reference engine (Q-006) | L1 |
+
+### Rules engine — `rules/`
+
+The engine itself logs nothing in a normal run; its speed is measured from
+outside by a benchmark, and its internals only in the debug build.
+
+| Metric | Level | Why it is watched |
+| --- | --- | --- |
+| perft leaf nodes per second, at a fixed position and depth | L1 (benchmark) | speed of move generation; the primary metric of every rules-engine optimization |
+| time per call from Python: legal moves, push and pop | L1 (benchmark) | what a Python caller pays, which the boundary dominates |
+| work counters: nodes, generation calls, pseudo-legal moves, legal moves, legality tests, attack tests, makes, captures | D | explain a speed change by the work it removed, for example legality tests per node |
+| self-checks run and failed: hash and king squares recomputed from the board after every make and unmake | D | catch a corrupted incremental state at the move that caused it; failures must be zero |
 
 ### Resources — `sys/`
 
@@ -243,3 +258,42 @@ section 1: the framework's own profiler first; vendor tools (Nsight Compute
 on CUDA, Instruments on Metal) when it cannot explain a gap between FLOPs and
 time. Exact metric names are confirmed on the installed tool version
 (`ncu --query-metrics`) before use, not taken from memory.
+
+## 9. Debug instrumentation
+
+Some measurements sit inside a hot loop, where even a counter costs more
+than the 2% allowed to always-on logging. They are level **D**: built into
+a separate debug build and absent from the normal one, so a normal run
+pays nothing for them. The rules engine is the first user (D-019):
+`THUNDERBOLT_RULES_DEBUG=1`, set before import, loads its debug build.
+
+What is on in each kind of run:
+
+| | Normal run | Debug run | Profiled run |
+| --- | --- | --- | --- |
+| L0 and L1 metrics | on | on | on |
+| automatic stops (section 6) | on | on | on |
+| L2 profiler | off | off | on |
+| D work counters | off | on | off |
+| D self-checks | off | on | off |
+| timing usable as a result | yes | no | no |
+
+- **A debug run is never a result.** Its record carries `debug: true` and
+  it is exploratory: no timing, throughput or cost number from it is
+  reported or compared. The debug build of the rules engine ran perft
+  about 9 times slower than the normal one (84.5 against 9.4 million leaf
+  nodes per second, median of 5, laptop, 2026-12-29, exploratory).
+- **Switch debug on** after any change to the instrumented code (the test
+  suite does this for the rules engine); when a known-answer test fails;
+  when a game record or a dataset looks wrong; and when a speed change
+  needs explaining, by comparing work counts before and after.
+- **Leave it off** for benchmarks, matches, data generation and training.
+  If a normal run needs a number that only the debug build has, the number
+  is taken in a separate debug run on the same inputs.
+- **Counters and self-checks share one switch.** A debug run is not timed,
+  so the self-checks' cost does not matter there. They are split only if a
+  debugging session becomes too slow to use (INV-10).
+- **Counts are exact** (section 5): the same input gives the same counts,
+  so a changed count is a changed algorithm, not noise.
+- **Proof that it is off.** A test asserts that the normal build reports
+  every counter as zero, and that the debug build's self-checks all pass.

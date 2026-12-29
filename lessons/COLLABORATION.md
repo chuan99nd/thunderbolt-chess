@@ -133,3 +133,17 @@ Phase 1.
 *Alone? No — the agent's check was its own tests, which passed. Proven?
 Yes, narrowly: the defects were real and are fixed; none had caused harm
 yet. → L-007, L-008, D-015, D-016, D-017*
+
+## C-013 — Fast first, measured later
+
+For the rules engine the agent recommended Python first, then a measurement
+to decide whether native code was worth it, and keeping the rule that
+optimization stops when it no longer pays. The owner chose a C core at once
+and no stopping rule for this one module. The agent said which decision
+and which assumption that set aside, wrote both down, and built it. The
+core counts about 84 million positions a second; whether that speed moves
+playing strength is not known.
+
+*Alone? No — the agent would have written Python and stopped sooner.
+Proven? No: nothing yet measures the rules engine's share of a move.
+→ D-019, D-021*
