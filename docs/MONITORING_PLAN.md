@@ -2,9 +2,9 @@
 
 How the contract in [MONITORING.md](MONITORING.md) will be built: the tool
 stack (D-006), the resource-efficiency model, the pre-flight gate that runs
-before long or costly runs, and the build order. **Nothing here is
-implemented yet.** A later session implements it by following section 7 in
-order; it does not re-open the choices unless a fact below turns out wrong.
+before long or costly runs, and the build order. **Step M1 is built**
+(`src/thunderbolt/monitor.py`); the rest is not. A later session continues
+from section 7 in order; it does not re-open the choices unless a fact below turns out wrong.
 
 Facts are from primary documentation read on 2026-12-29 (section 8). Anything
 not confirmed on our own machines is tagged `UNVERIFIED`.
@@ -190,7 +190,7 @@ session, whenever that is, and is not part of the Phase 1 gate.
 
 | Step | Deliverable | Acceptance test |
 | --- | --- | --- |
-| M1 | run-record writer, provenance and factor capture | round trip; factors complete; refuses a dirty tree unless exploratory; overhead under 2% on a tight loop |
+| M1 (built) | run-record writer, provenance and factor capture | round trip; factors complete; refuses a dirty tree unless exploratory; overhead under 2% on a tight loop, taken as four metrics on every 1 ms step |
 | M2 | system sampler: `psutil`, NVML on CUDA, macOS built-ins on the Mac, each optional | fake back-ends; "unavailable" is never recorded as zero |
 | M3 | change verdict (pure functions), factor diff, and the compare CLI | known-answer cases for improved, regressed, equivalent, inconclusive; an undeclared factor difference is reported as a confound |
 | M4 | step-time split timer | synthetic delays recovered within tolerance |

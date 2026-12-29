@@ -1,0 +1,230 @@
+"""Run records: the one code path that writes what a run measured (INV-12).
+
+A run is a directory holding ``run.json`` (provenance and factors),
+``metrics.jsonl``, ``events.jsonl`` and ``summary.json``. The contract is
+docs/MONITORING.md section 2.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import platform
+import subprocess
+import sys
+import time
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from importlib import metadata
+from pathlib import Path
+from types import TracebackType
+from typing import Any
+
+REPO = Path(__file__).resolve().parents[2]
+
+KINDS = ("train", "match", "benchmark")
+
+# Everything that could explain a difference between two runs. A run names
+# every one of them; ``None`` says the factor does not apply to it. The code
+# commit is the remaining factor and is captured, not supplied.
+FACTORS = (
+    "model_config",
+    "training_config",
+    "data_recipe",
+    "seeds",
+    "budget_tier",
+    "inference_settings",
+    "precision_and_device",
+    "evaluation_assets",
+)
+
+# Metric names start with the catalog section they belong to.
+NAMESPACES = ("train", "infer", "quality", "strength", "rules", "sys", "budget", "data")
+
+_FLUSH_SECONDS = 1.0
+
+
+class DirtyTreeError(RuntimeError):
+    """A run that is meant to count was started from uncommitted code."""
+
+
+def _git(repo: Path, *args: str) -> str:
+    done = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=True)
+    return done.stdout.strip()
+
+
+def _cpu_name() -> str:
+    if sys.platform == "darwin":
+        done = subprocess.run(
+            ["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True
+        )
+        return done.stdout.strip()
+    cpuinfo = Path("/proc/cpuinfo")
+    if cpuinfo.exists():
+        for line in cpuinfo.read_text().splitlines():
+            if line.startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    return platform.processor()
+
+
+def _hardware() -> dict[str, Any]:
+    return {
+        "system": platform.system(),
+        "release": platform.release(),
+        "machine": platform.machine(),
+        "cpu": _cpu_name(),
+        "cpu_count": os.cpu_count(),
+        "memory_bytes": os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES"),
+    }
+
+
+def _versions() -> dict[str, str]:
+    packages = {d.metadata["Name"]: d.version for d in metadata.distributions()}
+    return {"python": platform.python_version(), **dict(sorted(packages.items()))}
+
+
+def _write_json(path: Path, value: Any) -> None:
+    path.write_text(json.dumps(value, indent=2) + "\n")
+
+
+class Run:
+    """An open run record. Use as a context manager so the status is always written."""
+
+    def __init__(self, directory: Path, record: dict[str, Any]) -> None:
+        self.directory = directory
+        self._record = record
+        self._summary: dict[str, dict[str, Any]] = {}
+        self._metrics = (directory / "metrics.jsonl").open("w")
+        self._events = (directory / "events.jsonl").open("w")
+        self._flushed = time.time()
+        _write_json(directory / "run.json", record)
+
+    @property
+    def run_id(self) -> str:
+        return self._record["run_id"]
+
+    def log(self, name: str, value: float, step: int) -> None:
+        """Append one metric sample. Cheap enough for every step of a hot loop."""
+        if name.partition("/")[0] not in NAMESPACES:
+            raise ValueError(f"metric {name!r} is not in a catalogued namespace {NAMESPACES}")
+        now = time.time()
+        record = {"name": name, "value": value, "step": step, "wall_time": now}
+        self._metrics.write(json.dumps(record) + "\n")
+        # A runtime can vanish; lose at most a second of samples.
+        if now - self._flushed > _FLUSH_SECONDS:
+            self._metrics.flush()
+            self._flushed = now
+
+    def event(self, kind: str, **data: Any) -> None:
+        """Record a discrete event: an evaluation, a checkpoint, an anomaly."""
+        self._events.write(json.dumps({"event": kind, "wall_time": time.time(), **data}) + "\n")
+        self._events.flush()
+
+    def summarize(
+        self, name: str, value: float, *, n: int, interval: tuple[float, float] | None
+    ) -> None:
+        """Set a headline number. ``interval`` is its 95% interval; None only for exact counts."""
+        if name.partition("/")[0] not in NAMESPACES:
+            raise ValueError(f"metric {name!r} is not in a catalogued namespace {NAMESPACES}")
+        self._summary[name] = {"value": value, "n": n, "interval": interval}
+
+    def finish(self, status: str = "completed") -> None:
+        self._metrics.close()
+        self._events.close()
+        self._record["status"] = status
+        self._record["finished"] = datetime.now(UTC).isoformat()
+        _write_json(self.directory / "summary.json", self._summary)
+        _write_json(self.directory / "run.json", self._record)
+
+    def __enter__(self) -> Run:
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        if exc is not None:
+            self.event("anomaly", error=repr(exc))
+        self.finish("failed" if exc is not None else "completed")
+
+
+def start_run(
+    runs_dir: Path,
+    kind: str,
+    *,
+    config: dict[str, Any],
+    factors: dict[str, Any],
+    exploratory: bool = False,
+    debug: bool = False,
+    baseline: str | None = None,
+    experiment: str | None = None,
+    repo: Path = REPO,
+) -> Run:
+    """Open a run record under ``runs_dir``.
+
+    ``config`` is the fully resolved configuration. ``factors`` gives every
+    name in :data:`FACTORS` as an ID, a hash or None. A run from uncommitted
+    code is refused unless it is exploratory; a debug run always is
+    (docs/MONITORING.md section 9).
+    """
+    if kind not in KINDS:
+        raise ValueError(f"kind must be one of {KINDS}, not {kind!r}")
+    if set(factors) != set(FACTORS):
+        missing, unknown = set(FACTORS) - set(factors), set(factors) - set(FACTORS)
+        raise ValueError(
+            f"factors incomplete: missing {sorted(missing)}, unknown {sorted(unknown)}"
+        )
+    exploratory = exploratory or debug
+    commit = _git(repo, "rev-parse", "HEAD")
+    dirty = bool(_git(repo, "status", "--porcelain"))
+    if dirty and not exploratory:
+        raise DirtyTreeError("uncommitted changes: commit them, or start an exploratory run")
+    started = datetime.now(UTC)
+    run_id = f"{started:%Y%m%dT%H%M%S%f}-{kind}-{commit[:7]}"
+    directory = Path(runs_dir) / run_id
+    directory.mkdir(parents=True)
+    record = {
+        "run_id": run_id,
+        "kind": kind,
+        "status": "running",
+        "exploratory": exploratory,
+        "debug": debug,
+        "started": started.isoformat(),
+        "finished": None,
+        "experiment": experiment,
+        "baseline": baseline,
+        "git": {"commit": commit, "dirty": dirty},
+        "factors": {"code": commit, **{name: factors[name] for name in FACTORS}},
+        "config": config,
+        "hardware": _hardware(),
+        "versions": _versions(),
+    }
+    return Run(directory, record)
+
+
+@dataclass(frozen=True)
+class RunRecord:
+    """A run as read back from disk."""
+
+    run: dict[str, Any]
+    metrics: list[dict[str, Any]]
+    events: list[dict[str, Any]]
+    summary: dict[str, dict[str, Any]]
+
+
+def read_run(directory: Path) -> RunRecord:
+    directory = Path(directory)
+
+    def lines(name: str) -> list[dict[str, Any]]:
+        return [json.loads(line) for line in (directory / name).read_text().splitlines()]
+
+    summary_path = directory / "summary.json"
+    return RunRecord(
+        run=json.loads((directory / "run.json").read_text()),
+        metrics=lines("metrics.jsonl"),
+        events=lines("events.jsonl"),
+        # A run that was killed has no summary; its status still says "running".
+        summary=json.loads(summary_path.read_text()) if summary_path.exists() else {},
+    )

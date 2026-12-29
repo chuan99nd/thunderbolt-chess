@@ -16,7 +16,8 @@ exit gate (the owner's review of vision and invariants) is still open
   a C core, tested against Fairy-Stockfish, with a debug build.
   **Perpetual chase is not implemented** (D-020).
 - Model families chosen (D-022); data schema and hypotheses were only
-  discussed in chat. No model, data or monitor code yet. No money spent.
+  discussed in chat. Monitor step M1, the run-record writer, is built.
+  No model or data yet. No money spent.
 
 ## Next
 
@@ -25,12 +26,11 @@ exit gate (the owner's review of vision and invariants) is still open
    answers Q-003 in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
 2. Rules engine: implement perpetual chase and test it against the
    reference (D-020, L-009).
-3. Rules engine: the optimization series of D-021. Its benchmark must
-   write a run record (INV-12): monitor step M1 first, or hand-written
-   records if the owner accepts them; not decided. Untried: occupancy-table
+3. Rules engine: the optimization series of D-021, starting with a
+   benchmark script that writes run records. Untried: occupancy-table
    sliders, piece lists, legality without make and unmake, compiler flags,
    a batch interface across the Python boundary.
-4. The `monitor` module, steps M1–M8 of
+4. The `monitor` module, steps M2–M8 of
    [MONITORING_PLAN.md](MONITORING_PLAN.md); PyTorch is added at M4
    (D-015).
 

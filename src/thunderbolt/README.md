@@ -14,7 +14,7 @@ otherwise.
 
 | Module | Responsibility | Phase |
 | --- | --- | --- |
-| `monitor` | run records, metric log, change verdicts, dashboard ([contract](../../docs/MONITORING.md)) | 1, first |
+| `monitor` | run records, metric log, change verdicts, dashboard ([contract](../../docs/MONITORING.md)) | 1; step M1 built |
 | [`rules`](rules/README.md) | board, move generation, game end, repetition ruleset, perft; a C core | 1, built |
 | `arena` | play matches between players under an enforced budget tier | 1 |
 | `rating` | Elo, intervals, round-robin fit, sample-size calculation | 1 |
