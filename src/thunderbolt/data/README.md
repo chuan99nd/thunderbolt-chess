@@ -8,6 +8,8 @@ Reads and writes lots, the bodies of training data described in
 | File | Contents |
 | --- | --- |
 | `lots.py` | `GamesWriter`, `GamesLot`, `PositionsWriter`, `PositionsLot` |
+| `augment.py` | the board's symmetries, applied to decoded batches while reading (D-029) |
+| `recipes.py` | registers a recipe; `Recipe` checks its hashes and yields training and validation batches |
 | `generate.py` | games an external engine plays against itself, from balanced random openings, with its score or its candidate lines per ply; file hashes for the manifest |
 
 ## Rules
@@ -27,7 +29,8 @@ Reads and writes lots, the bodies of training data described in
 
 ## Not built yet
 
-Recipe manifests, hash-verified loading and per-model input encoding
-arrive with the first real lot; `scripts/generate_engine_games.py` already
-writes a lot's manifest. So does the NNUE feature decoder,
-once that family's feature set is designed.
+Per-model input encoding, and the NNUE feature decoder once that family's
+feature set is designed. Recipes read `games-v1` lots only, with no
+filters or stages. A batch is assembled in numpy after the C decode;
+augmenting half of it with both methods cost a third of the reading speed
+(D-029, exploratory).
