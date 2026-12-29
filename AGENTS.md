@@ -1,0 +1,114 @@
+# Thunderbolt Chess — agent guide
+
+Canonical instructions for every AI agent (and human) working in this repo.
+`CLAUDE.md` imports this file. Keep it short; details live in `docs/`.
+
+## What this project is
+
+A laboratory for building a neural model that plays **xiangqi** (Chinese chess,
+"cờ tướng"). It exists so the owner can learn two things:
+
+1. rigorous ML experimentation (measure, don't guess), and
+2. hardware-aware optimization (turning a compute budget into playing strength).
+
+**North star: maximum playing strength (Elo) per unit of compute, under an
+explicit, measured compute and money budget.** Not "the strongest engine at any
+cost".
+
+Before starting any task, be able to answer: *how does this increase Elo per
+unit of compute, or make our measurement of it more trustworthy?* If you
+cannot, stop and ask the owner.
+
+## Catch-up protocol (start of every session)
+
+Read in this order, then start working:
+
+1. [docs/STATE.md](docs/STATE.md) — where we are, what is next, what is blocked.
+2. [docs/INVARIANTS.md](docs/INVARIANTS.md) — the rules that do not change.
+3. The `README.md` of every folder you are about to touch.
+4. If the task concerns an experiment: its `plan.md` and its row in
+   [experiments/REGISTRY.md](experiments/REGISTRY.md).
+
+Read on demand:
+
+| When you are about to… | Read |
+| --- | --- |
+| question the goal or scope | [docs/VISION.md](docs/VISION.md) |
+| design, run or analyse an experiment | [docs/METHODOLOGY.md](docs/METHODOLOGY.md) |
+| count FLOPs, benchmark, or spend money | [docs/COMPUTE.md](docs/COMPUTE.md) |
+| pick the next piece of work | [docs/ROADMAP.md](docs/ROADMAP.md) |
+| make or revisit a design choice | [docs/DECISIONS.md](docs/DECISIONS.md), [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) |
+| meet an unfamiliar term | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
+
+## Hand-off protocol (end of every session)
+
+A session is not finished until a fresh agent could continue from the repo
+alone:
+
+1. Update [docs/STATE.md](docs/STATE.md): Now / Next / Blocked / Recently done.
+2. New design choice → append to [docs/DECISIONS.md](docs/DECISIONS.md).
+   New unknown → add to [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).
+3. Experiment touched → update its folder and its `REGISTRY.md` row.
+4. Money spent → add a ledger row in [docs/COMPUTE.md](docs/COMPUTE.md).
+5. `uv run pytest && uv run ruff check` pass.
+
+## How to work here
+
+Work like an experimental physicist and a statistician. The full rules are in
+[docs/INVARIANTS.md](docs/INVARIANTS.md); the ones most often at stake:
+
+- **Evidence or it did not happen (INV-2).** Every claim cites an experiment
+  ID, a commit and a raw result file, with uncertainty and sample size. Tag
+  anything you have not verified with the literal word `UNVERIFIED`.
+- **Plan before run (INV-3).** `plan.md` is committed before the first result
+  exists.
+- **Matched budgets (INV-4).** Never compare models at unequal compute.
+- **Validate the instrument first (INV-5).** Rules engine, FLOP counter and
+  rating pipeline must pass known-answer tests before their numbers are used.
+- **Cheap before expensive (INV-9).** Laptop smoke test before any paid run.
+- **Small code (INV-10).** One implementation per concept; variants are
+  configs, not code forks; no placeholders, no speculative abstractions.
+
+## Stop and ask the owner before you
+
+- change `docs/VISION.md` or `docs/INVARIANTS.md`;
+- spend money, or start a run estimated above 1 hour of paid compute;
+- resolve an open question marked "owner decides";
+- delete or rewrite raw results, datasets or evaluation assets;
+- add a heavyweight dependency or a second implementation of something that
+  already exists.
+
+If you disagree with a rule or think the plan is wrong, say so plainly with
+your reasoning. Silent workarounds are worse than disagreement.
+
+## Repo map
+
+| Path | Purpose |
+| --- | --- |
+| `docs/` | Vision, invariants, state, methodology, compute budget, decisions |
+| `src/thunderbolt/` | The one Python package (rules, data, models, arena, …) |
+| `tests/` | Known-answer and integrity tests |
+| `experiments/` | One folder per experiment: plan, config, raw results, report |
+| `reports/` | Cross-experiment syntheses written for the owner's decisions |
+| `scripts/` | Thin command-line entry points |
+| `notebooks/` | Thin Colab launchers only |
+| `data/`, `runs/` | Datasets and run outputs (contents git-ignored) |
+
+## Commands
+
+```bash
+uv sync                # create/update the environment
+uv run pytest          # all tests, must stay green
+uv run ruff check      # lint
+uv run ruff format     # format
+```
+
+## Conventions
+
+- The owner writes in Vietnamese; reply to the owner in Vietnamese. Everything
+  committed to the repo (code, docs, reports, commit messages) is in English.
+- IDs are stable and never reused: `INV-n` invariants, `D-nnn` decisions,
+  `Q-nnn` open questions, `EXP-nnn` experiments, `R-nnn` reports.
+- Python 3.12, `uv`, `pytest`, `ruff`. Type hints on public functions.
+- Commit small and often; one logical change per commit; never commit with
+  failing tests.

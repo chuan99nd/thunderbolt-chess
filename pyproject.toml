@@ -1,0 +1,30 @@
+[project]
+name = "thunderbolt"
+version = "0.0.0"
+description = "A lab for neural xiangqi players: Elo per unit of compute."
+readme = "README.md"
+requires-python = ">=3.12"
+# Runtime dependencies are added when the first module that needs them lands
+# (INV-10). The ML framework is an open design decision (Q-005).
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/thunderbolt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]

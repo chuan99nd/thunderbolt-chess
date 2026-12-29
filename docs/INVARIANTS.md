@@ -1,0 +1,83 @@
+# Invariants
+
+Rules that hold in every phase and every session. Owner-controlled: changing
+one requires the owner's explicit approval and a new entry in
+[DECISIONS.md](DECISIONS.md). IDs are stable and never reused.
+
+If a task seems to require breaking an invariant, stop and raise it. Do not
+work around it.
+
+## INV-1 — North star
+
+Every design choice, experiment and optimization is judged by playing strength
+per unit of compute under the declared budgets ([COMPUTE.md](COMPUTE.md)). Work
+that serves neither that nor the trustworthiness of its measurement is out of
+scope.
+
+## INV-2 — Evidence or it did not happen
+
+Every claim in a report, in `STATE.md` or in a decision cites its evidence: an
+experiment ID, a commit and a raw result file. Every measured quantity carries
+an uncertainty and a sample size. A statement that has not been verified is
+tagged with the literal word `UNVERIFIED` until it is.
+
+## INV-3 — Plan before run
+
+A confirmatory experiment's hypothesis, primary metric, comparison, budget,
+sample size or stopping rule, and decision rule are committed in `plan.md`
+before its first result exists. Deviations are recorded in the report, never
+made silently. Exploratory runs are allowed but are labelled exploratory and
+cannot support a claim.
+
+## INV-4 — Matched budgets
+
+Models are compared only at an equal, measured budget tier. A comparison at
+unequal budgets is labelled as such and cannot support a "better design" claim.
+
+## INV-5 — Validate the instrument before using it
+
+The rules engine, the FLOP counter and the rating pipeline must each pass
+known-answer tests before any number they produce is trusted, and again after
+any change to them:
+
+- rules engine: perft counts match an independent reference engine;
+- FLOP counter: matches a hand calculation on a tiny model;
+- rating pipeline: an A-versus-A match is statistically indistinguishable from
+  0 Elo, and known simulated strengths are recovered within their intervals.
+
+## INV-6 — Reproducible runs
+
+Every run records: git commit (clean working tree), fully resolved config,
+seeds, dataset manifest hash, hardware, and library versions. A result that
+cannot be traced to these is not a result.
+
+## INV-7 — Raw results are immutable
+
+Raw results are append-only. A mistake is fixed by a new run plus an erratum,
+never by editing or deleting. Negative and null results are kept and
+registered like any other.
+
+## INV-8 — Training and evaluation stay separate
+
+Evaluation assets (opening suite, test positions, anchor opponents) are frozen,
+versioned and hashed, and are never used for training or tuning. A candidate
+chosen because it scored best is re-measured on fresh games before the number
+is reported.
+
+## INV-9 — Cheap before expensive
+
+Before any paid run: tests pass, the model can overfit a tiny batch, the full
+pipeline has run end to end on the laptop at toy scale, and the plan states a
+cost estimate. Total paid spend never exceeds 2,000,000 VND, and every paid
+session is logged in the ledger in [COMPUTE.md](COMPUTE.md).
+
+## INV-10 — Small code
+
+One implementation per concept. Experiment variants differ by config, not by
+copied code. No placeholder modules, no speculative abstractions, no dead code
+(git remembers). A new module arrives together with its first test.
+
+## INV-11 — English artifacts
+
+Everything committed to the repo — code, comments, docs, reports, commit
+messages — is in English.
