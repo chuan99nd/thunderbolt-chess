@@ -1,0 +1,41 @@
+# Input of scripts/generate_engine_games.py for LOT-002. Paths are relative
+# to the repo root; the engine is downloaded per machine into .tools/.
+id: LOT-002-pikafish-main
+generation:
+  engine: [.tools/pikafish-2026-09-06/Pikafish-MacOS-universal]
+  engine_options:
+    Threads: 1
+    Hash: 16
+    EvalFile: .tools/pikafish-2026-09-06/pikafish.nnue
+  nodes: 20000
+  games: 30000
+  seed: 20261230
+  random_plies: 8
+  max_plies: 300
+  workers: 8
+  multipv: 4
+  balance_cp: 100
+manifest:
+  kind: games-engine
+  purpose: train
+  source: >-
+    Pikafish 2026-09-06 playing itself, official release
+    https://github.com/official-pikafish/Pikafish/releases/tag/Pikafish-2026-09-06
+    (archive SHA-256 41952bbfe2520faceb5902c69e6ab4845cc999841d2b49a95cc1be7867a25e5b).
+    Program GPL-3.0; network under NNUE-License.md: legal use only, no
+    commercial use without permission.
+  teacher: >-
+    Pikafish 2026-09-06, 20,000 nodes per move shared between 4 candidate
+    lines (MultiPV 4), 1 thread, 16 MB hash, cleared per game
+  leakage_check: data/eval is empty on 2026-12-29; the opening suite must be built to exclude this lot
+  notes: >-
+    Each game opens with 8 uniformly random plies (9 in odd-numbered games),
+    redrawn until the engine's first score is within 100 centipawns of
+    level. The move stored is the engine's final choice. The candidates are
+    its lines in its own ranking, each with its last exact score: a search
+    cut off mid-iteration has gone one ply deeper for the top ranks, so the
+    scores are not always in descending order, fewer than 4 may be present,
+    and the first candidate is now and then not the move played (counted in
+    quality). Results are those of our rules engine: perpetual chase is
+    scored as a draw by repetition (D-020), and games of 300 plies are
+    adjudicated drawn.

@@ -124,7 +124,7 @@ an unfinished lot. Squares are `rank * 9 + file` and a move is
 | `moves.bin` | every move of every game, end to end, `u16` | 2 bytes per ply |
 | `games.bin` | per game: outcome `u8`, reason `u8`, plies `u16`, start `i32` | 8 bytes per game |
 | `starts.bin` | packed start positions of the games that do not begin from the opening array; `start` is the byte offset, or −1 | 13–29 bytes each |
-| `ply.<name>.bin` | an optional label per ply, aligned with `moves.bin` | as declared |
+| `ply.<name>.bin` | an optional label per ply, aligned with `moves.bin`; one number or a fixed-length list | as declared |
 | `game.<name>.bin` | an optional value per game | as declared |
 
 Used for `games-human`, `games-engine`, `games-selfplay`, for opening
@@ -154,9 +154,11 @@ game leads to the position.
 
 ### What the formats do not hold yet
 
+A column may hold several numbers per item (a dtype such as `(4,)<i2`),
+which is how a lot stores the teacher's candidate moves and their scores.
 Added when the first lot needs them, as a new column kind or a new schema
-version: several candidate moves with scores per ply, labels on only some
-plies, and text such as a study's name or a game's source.
+version: labels on only some plies, and text such as a study's name or a
+game's source.
 
 ### Reading speed
 

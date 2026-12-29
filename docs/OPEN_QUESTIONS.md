@@ -72,6 +72,16 @@ assumed in COMPUTE.md section 7; 4.2% of positions are duplicates; 47% of
 labels lie within 100 centipawns of level. What the pilot does not show is
 its yield: no model has been trained on it.
 
+Candidate lines (MultiPV), measured on 400 positions of LOT-001 against the
+engine's own move at 200,000 nodes (exploratory, 2026-12-29, laptop): time
+per search follows the node count and not the number of lines (about 5 ms
+at 10,000 nodes, 10 at 20,000, 21 at 40,000). The lines share the nodes,
+so the top move is worse: it matches the reference in 59% of positions
+with 1 line, 47% with 4 and 40% with 8, at 10,000 nodes. Matching the
+1-line quality takes about as many times the nodes as there are lines.
+The reference move is among the candidates in 80% (4 lines) and 92%
+(8 lines).
+
 ### Q-004 — Ruleset
 
 Resolved → D-020: the game ends as Fairy-Stockfish rules it. Perpetual

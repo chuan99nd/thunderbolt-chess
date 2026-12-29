@@ -164,6 +164,15 @@ def test_a_lot_is_never_overwritten_and_never_read_unfinished(tmp_path) -> None:
         PositionsLot(tmp_path / "lot")
 
 
+def test_a_column_can_hold_several_numbers_per_ply(tmp_path) -> None:
+    moves = [rules.move_from_text("h2e2"), rules.move_from_text("h9g7")]
+    with GamesWriter(tmp_path / "lot", {"top": "(3,)<i2"}) as writer:
+        writer.add(moves, ply={"top": [[1, 2, 3], [-4, -5, -6]]})
+        with pytest.raises(ValueError):
+            writer.add(moves, ply={"top": [[1, 2], [3, 4]]})
+    assert GamesLot(tmp_path / "lot").ply_columns["top"].tolist() == [[1, 2, 3], [-4, -5, -6]]
+
+
 def test_a_column_value_that_does_not_fit_is_refused(tmp_path) -> None:
     with GamesWriter(tmp_path / "lot", {"value": "<i2"}) as writer:
         with pytest.raises(ValueError):

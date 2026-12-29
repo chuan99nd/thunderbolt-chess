@@ -46,12 +46,21 @@ def main() -> None:
     with Engine(config.engine, config.engine_options) as engine:
         identity = engine.identity
     stats = generate_engine_games(config, lot_dir)
+    score = "score for the side to move in centipawns, mates near +-32000, -32768 = none"
+    labels = {"move": "the engine's move"} | (
+        {"ply.value": score}
+        if config.multipv == 1
+        else {
+            "ply.cand_move": f"the first move of its {config.multipv} best lines, 65535 = none",
+            "ply.cand_value": f"their {score}",
+        }
+    )
     manifest = {
         "id": spec["id"],
         **spec["manifest"],
         "unit": "game",
         "schema": "games-v1",
-        "labels": {"move": "the engine's move", "ply.value": "its score, int16, -32768 = none"},
+        "labels": labels,
         "generated_by": {
             "command": " ".join(sys.argv),
             "commit": git("rev-parse", "HEAD"),
@@ -65,6 +74,7 @@ def main() -> None:
             "outcomes": stats["outcomes"],
             "reasons": stats["reasons"],
             "duplicate_rate": round(1 - stats["unique_positions"] / stats["positions"], 4),
+            "top_line_is_not_the_move_played": stats["top_line_is_not_the_move_played"],
         },
         "cost": {name: stats[name] for name in ("cpu_hours", "wall_seconds")}
         | {"workers": config.workers},

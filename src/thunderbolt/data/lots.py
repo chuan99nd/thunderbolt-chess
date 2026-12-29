@@ -43,16 +43,20 @@ def _column_files(directory: Path, scope: str, columns: Mapping[str, str]) -> di
     for name, dtype in columns.items():
         if not name.isidentifier():
             raise ValueError(f"not a column name: {name!r}")
-        if np.dtype(dtype).byteorder == ">":
+        if np.dtype(dtype).base.byteorder == ">":
             raise ValueError(f"column {name!r} must be little-endian")
     return {name: (directory / f"{scope}.{name}.bin").open("wb") for name in columns}
 
 
 def _exact(values: Any, dtype: str, count: int, name: str) -> bytes:
-    """``values`` as ``count`` items of ``dtype``, refusing a lossy conversion."""
+    """``values`` as ``count`` items of ``dtype``, refusing a lossy conversion.
+
+    A dtype such as ``(4,)<i2`` stores four numbers per item.
+    """
+    kind = np.dtype(dtype)
     given = np.asarray(values)
-    stored = given.astype(dtype)
-    if stored.shape != (count,) or not np.array_equal(stored, given):
+    stored = given.astype(kind.base)
+    if stored.shape != (count, *kind.shape) or not np.array_equal(stored, given):
         raise ValueError(f"column {name!r}: {count} values that fit {dtype} are required")
     return stored.tobytes()
 
@@ -102,7 +106,8 @@ class GamesWriter(_Writer):
     """Writes a ``games-v1`` lot, one game at a time.
 
     ``ply_columns`` and ``game_columns`` map a column name to a numpy dtype
-    string; every game then supplies one value per move, or one value.
+    string; every game then supplies one value per move, or one value. A
+    dtype such as ``(4,)<i2`` holds four numbers per move.
     """
 
     def __init__(

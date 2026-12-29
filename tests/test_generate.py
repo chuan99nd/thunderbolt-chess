@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from thunderbolt.data.generate import (
+    NO_MOVE,
     NO_VALUE,
     EngineGamesConfig,
     describe_files,
@@ -16,7 +17,7 @@ from thunderbolt.data.generate import (
 )
 from thunderbolt.data.lots import ADJUDICATED, GamesLot
 from thunderbolt.rules import Outcome, Position, move_to_text
-from thunderbolt.uci import MATE, Engine, EngineError
+from thunderbolt.uci import MATE, Engine, EngineError, parse_lines
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_engine.py"))]
 
@@ -36,7 +37,8 @@ def test_the_driver_reports_the_move_and_the_last_exact_score() -> None:
         assert engine.identity == "Fake 1"
         position, played, scores = Position(), [], []
         for _ in range(60):  # long enough to meet mate scores of both signs
-            best, score = engine.search(played, nodes=10)
+            best, lines = engine.search(played, nodes=10)
+            score = lines[0][1]
             assert (best, score) == expected(position)
             move = sorted(position.legal_moves())[position.key % 3]
             position.push(move)
@@ -85,3 +87,55 @@ def test_the_lot_does_not_depend_on_the_number_of_workers(tmp_path) -> None:
     generate_engine_games(config(3), tmp_path / "three")
     assert describe_files(tmp_path / "one") == describe_files(tmp_path / "three")
     assert len(describe_files(tmp_path / "one")["files"]) == 5
+
+
+# Pikafish 2026-09-06, MultiPV 3, `position startpos moves h2e2`, `go nodes 1500`.
+TRANSCRIPT = """\
+info depth 3 seldepth 4 multipv 1 score cp -22 nodes 938 nps 938000 time 1 pv h9g7
+info depth 3 seldepth 5 multipv 2 score cp -50 nodes 938 nps 938000 time 1 pv b7e7 h0g2 h9g7
+info depth 3 seldepth 5 multipv 3 score cp -57 nodes 938 nps 938000 time 1 pv c9e7 h0g2
+info depth 4 seldepth 6 multipv 1 score cp -50 nodes 1500 nps 1500000 time 1 pv h9g7 h0g2 i9h9
+info depth 4 seldepth 8 multipv 2 score cp -52 nodes 1500 nps 1500000 time 1 pv c9e7 h0g2 h9g7
+info depth 4 seldepth 5 multipv 3 score cp -66 upperbound nodes 1500 time 1 pv b7e7 h0g2
+"""
+
+
+def test_candidate_lines_are_read_from_a_real_transcript() -> None:
+    # Rank 3 ends on a bound, so its last exact line is the older c9e7, which
+    # rank 2 now holds: it is dropped rather than listed twice.
+    assert parse_lines(TRANSCRIPT.splitlines()) == [("h9g7", -50), ("c9e7", -52)]
+    assert parse_lines(["info depth 9 multipv 1 score mate -3 pv a0a1"]) == [("a0a1", -MATE + 3)]
+    assert parse_lines(["info string hello", "info depth 1 currmove a0a1"]) == []
+
+
+PIKAFISH = Path(__file__).parents[1] / ".tools" / "pikafish-2026-09-06"
+
+
+@pytest.mark.skipif(not PIKAFISH.is_dir(), reason="the teacher engine is not on this machine")
+def test_a_lot_with_candidate_lines_from_the_real_engine(tmp_path) -> None:
+    settings = EngineGamesConfig(
+        engine=[str(PIKAFISH / "Pikafish-MacOS-universal")],
+        engine_options={"Threads": 1, "Hash": 16, "EvalFile": str(PIKAFISH / "pikafish.nnue")},
+        nodes=2000,
+        games=4,
+        seed=9,
+        random_plies=6,
+        max_plies=60,
+        workers=2,
+        multipv=4,
+        balance_cp=100,
+    )
+    stats = generate_engine_games(settings, tmp_path / "lot")
+    lot = GamesLot(tmp_path / "lot")
+    moves, values = lot.ply_columns["cand_move"], lot.ply_columns["cand_value"]
+    assert moves.shape == values.shape == (stats["positions"], 4)
+    for game in range(4):
+        opening, first = 6 + game % 2, int(lot.offsets[game])
+        assert (moves[first : first + opening] == NO_MOVE).all()
+        assert abs(int(values[first + opening, 0])) <= 100  # the opening was kept as balanced
+        for ply in range(opening, len(lot.game_moves(game))):
+            legal = lot.position(game, ply).legal_moves()
+            listed = [int(m) for m in moves[first + ply] if m != NO_MOVE]
+            assert listed and set(listed) <= set(legal) and len(set(listed)) == len(listed)
+            assert (values[first + ply][: len(listed)] != NO_VALUE).all()
+            assert int(lot.game_moves(game)[ply]) in legal

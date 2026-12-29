@@ -8,7 +8,7 @@ Reads and writes lots, the bodies of training data described in
 | File | Contents |
 | --- | --- |
 | `lots.py` | `GamesWriter`, `GamesLot`, `PositionsWriter`, `PositionsLot` |
-| `generate.py` | games an external engine plays against itself, written as a lot; file hashes for the manifest |
+| `generate.py` | games an external engine plays against itself, from balanced random openings, with its score or its candidate lines per ply; file hashes for the manifest |
 
 ## Rules
 
