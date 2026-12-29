@@ -17,7 +17,7 @@ exit gate (the owner's review of vision and invariants) is still open
 - Arena built (D-025): one player interface, colour-swapped pairs, fouls,
   stored games. Rating built for two players (D-027): pair-level Elo with
   intervals. Models are versioned folders, weights in a store, empty (D-024, D-037). Tests by change (D-026).
-  Recipes and augmentation while reading (D-029); no recipe is registered yet.
+  Recipes and augmentation while reading (D-029); REC-001 and REC-002 are registered on LOT-002.
 - The control `board-transformer/1.0.0` is built, **not trained**; so are the interface, FLOP counter,
   policy player, run publishing and dashboard with play (`scripts/dashboard.py`, D-038).
 
@@ -28,8 +28,8 @@ exit gate (the owner's review of vision and invariants) is still open
    answers Q-003 in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
 2. Rules engine: implement perpetual chase and test it against the
    reference (D-020, L-009).
-3. Register REC-001 and REC-002 (configs are written; LOT-002 is in). The
-   baseline pair is EXP-001: plan drafted, owner to confirm. Next to build for it: the training loop.
+3. The baseline pair is EXP-001 on REC-001 and REC-002: plan drafted, owner
+   to confirm. Next to build for it: the training loop.
 4. The frozen opening suite; the round-robin fit; a measured `sigma_game`.
 5. Rules engine: the D-021 series, from a benchmark that writes run records.
 6. `monitor` steps M2–M8 ([MONITORING_PLAN.md](MONITORING_PLAN.md)); M7 is built in part.

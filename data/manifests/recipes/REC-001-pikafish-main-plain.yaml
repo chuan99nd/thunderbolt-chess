@@ -1,0 +1,16 @@
+id: REC-001-pikafish-main-plain
+lots:
+- id: LOT-002-pikafish-main
+  content_hash: 60826dba4b750b92c874458056ed1da36f02b220d64dd8aaeefb32d4a8119028
+  weight: 1.0
+split:
+  unit: game
+  validation_every: 20
+sampling:
+  unit: position
+  replacement: true
+augmentation: []
+notes: 'The plain arm of the baseline pair: LOT-002 as stored, every 20th game held out for validation.
+  Its partner is REC-002, which differs only in its augmentation; with one seed the two read the same
+  positions in the same order.'
+recipe_hash: 764ebd6b8e5a819cbf3364da95d45dca603daf23acd2080282b64b859f6da067

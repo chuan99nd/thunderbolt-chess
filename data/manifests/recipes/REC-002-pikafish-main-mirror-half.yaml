@@ -1,0 +1,19 @@
+id: REC-002-pikafish-main-mirror-half
+lots:
+- id: LOT-002-pikafish-main
+  content_hash: 60826dba4b750b92c874458056ed1da36f02b220d64dd8aaeefb32d4a8119028
+  weight: 1.0
+split:
+  unit: game
+  validation_every: 20
+sampling:
+  unit: position
+  replacement: true
+augmentation:
+- method: mirror-lr
+  share: 0.5
+notes: 'The augmented arm of the baseline pair: REC-001 with each training sample mirrored left to right
+  with probability one half. The colour swap first chosen for this arm was dropped on 2026-12-29 (D-030):
+  the baseline reads the board from the side to move''s view, where a colour-swapped sample is the same
+  input. Validation is not augmented.'
+recipe_hash: d26f3d2e59e476fcc1c4b9b49c713f54afb1f75c253f3aa9f824e4dd4dc7e6f9
