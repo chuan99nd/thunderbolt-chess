@@ -51,6 +51,7 @@ Add a kind when a lot does not fit; do not stretch an existing one.
 | `id`, `kind`, `purpose` | purpose is `train` or `validation`; evaluation assets are not lots |
 | `unit` | `game` (move sequences) or `position` (stand-alone); says which model families can use the lot |
 | `labels` | what each item carries: move played, outcome, teacher policy, teacher value |
+| `augmentation` | methods applied to the stored files; always `[]` (D-028). A manifest without the field (registered before it) holds no augmented data |
 | `source` | where it came from; for external data, the licence (Q-003) |
 | `teacher` | for labelled or engine lots: which engine or model, at what setting — this is prior knowledge on the budget card |
 | `generated_by` | command, commit, config and seeds that produced it |
@@ -66,16 +67,47 @@ Add a kind when a lot does not fit; do not stretch an existing one.
 | --- | --- |
 | `id` | `REC-nnn` |
 | `lots` | each lot ID with its `content_hash` and its weight or share |
-| `filters` | any selection applied (for example by game phase or by rating) |
-| `stages` | the order, if training is staged (for example endgames first) |
-| `sampling` | how items are drawn: with or without replacement, the seed rule |
+| `augmentation` | what the reader applies to training samples: each entry a `method`, by the names below, and a `share`, the probability a sample is transformed (D-029); `[]` for none |
+| `sampling` | how items are drawn: positions, with replacement; the positions drawn depend on the run's seed alone |
+| `notes` | free text; part of the hash |
 | `split` | the frozen train/validation split, by game |
 | `recipe_hash` | hash over everything above |
+
+## Augmentation
+
+Augmentation is applied by the loader while training and is never written
+into a lot (D-028), so no stored copy can duplicate another.
+
+| Name | Transform |
+| --- | --- |
+| `mirror-lr` | mirror the files, left to right, in positions and moves; values are unchanged |
+| `color-swap` | swap the colours and rotate the board 180 degrees; a value for the side to move is unchanged |
+
+The reader (`thunderbolt.data.recipes`) draws the methods independently
+for each training sample and transforms the board, the side to move, every
+column of moves and the game's result; validation samples are never
+transformed. **A per-ply column whose name ends in `move` holds moves** and
+is transformed with the board; any other column is taken to be unchanged in
+the image, which holds for a score from the side to move's view. Two
+recipes that differ only in `augmentation` read the same positions in the
+same order for the same seed, so a pair of models can differ by the
+augmentation alone (D-029).
+
+A position and its image under either method, or both, are **the same
+position** when data is split, de-duplicated or checked for leakage. No
+code applies this equivalence yet: `unique_positions` and `duplicate_rate`
+count exact positions only.
+
+Register a recipe with `scripts/write_recipe.py` from a config under
+`manifests/configs/`. Filters and staged training are not built; a recipe
+that needs them is a new field and a new decision.
 
 ## Rules
 
 - **Immutable.** A lot or recipe is never edited after it is registered. Any
-  change — one more file, one different weight — is a new ID.
+  change — one more file, one different weight — is a new ID. One
+  exception, by the owner: LOT-001's manifest gained `augmentation: []`
+  (D-028), with files and `content_hash` unchanged.
 - **Stored in a model-neutral form.** Lots hold games and positions in the
   compact binary schemas below (D-023), not tensors. Turning them into a
   model's input is derived and versioned in code, so two architectures can
@@ -96,7 +128,8 @@ Add a kind when a lot does not fit; do not stretch an existing one.
   share a recipe with another. What is held equal then is the generation
   rule and the data budget, and the comparison says so.
 - **No checkpoints or run outputs here.** Everything under `data/` is
-  committed, whatever its file type. Those belong in `runs/`.
+  committed, whatever its file type. Run outputs belong in `runs/`, kept
+  models in the model store ([models/README.md](../models/README.md)).
 - **Splits are frozen at creation**, by game, so positions from one game
   never sit on both sides.
 - **Evaluation assets are quarantined** (INV-8): they live under
@@ -168,5 +201,5 @@ reads `moves.bin` directly. The NNUE family, whose network is small enough
 to consume millions of positions per second, will need its feature indices
 written by the same decoder; that is not built.
 
-`runs/` (git-ignored) holds checkpoints and logs of training runs; each
-run directory carries the same provenance record.
+`runs/` (git-ignored) holds the working checkpoints and logs of training
+runs; each run directory carries the same provenance record.

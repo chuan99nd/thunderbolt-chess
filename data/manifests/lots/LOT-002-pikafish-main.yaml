@@ -1,0 +1,86 @@
+id: LOT-002-pikafish-main
+kind: games-engine
+purpose: train
+source: 'Pikafish 2026-09-06 playing itself, official release https://github.com/official-pikafish/Pikafish/releases/tag/Pikafish-2026-09-06
+  (archive SHA-256 41952bbfe2520faceb5902c69e6ab4845cc999841d2b49a95cc1be7867a25e5b). Program GPL-3.0;
+  network under NNUE-License.md: legal use only, no commercial use without permission.'
+teacher: Pikafish 2026-09-06, 20,000 nodes per move shared between 4 candidate lines (MultiPV 4), 1 thread,
+  16 MB hash, cleared per game
+leakage_check: data/eval is empty on 2026-12-29; the opening suite must be built to exclude this lot
+notes: 'Each game opens with 8 uniformly random plies (9 in odd-numbered games), redrawn until the engine''s
+  first score is within 100 centipawns of level. The move stored is the engine''s final choice. The candidates
+  are its lines in its own ranking, each with its last exact score: a search cut off mid-iteration has
+  gone one ply deeper for the top ranks, so the scores are not always in descending order, fewer than
+  4 may be present, and the first candidate is now and then not the move played (counted in quality).
+  Results are those of our rules engine: perpetual chase is scored as a draw by repetition (D-020), and
+  games of 300 plies are adjudicated drawn.'
+unit: game
+schema: games-v1
+labels:
+  move: the engine's move
+  ply.cand_move: the first move of its 4 best lines, 65535 = none
+  ply.cand_value: their score for the side to move in centipawns, mates near +-32000, -32768 = none
+generated_by:
+  command: scripts/generate_engine_games.py data/manifests/configs/LOT-002-pikafish-main.yaml data
+  commit: e67ad84f19298dbfa5fc024fbded41ec9ca58dbf
+  exploratory: false
+  engine_identity: Pikafish 2026-09-06
+  config:
+    engine:
+    - .tools/pikafish-2026-09-06/Pikafish-MacOS-universal
+    nodes: 20000
+    games: 30000
+    seed: 20261230
+    random_plies: 8
+    max_plies: 300
+    workers: 8
+    multipv: 4
+    balance_cp: 100
+    engine_options:
+      Threads: 1
+      Hash: 16
+      EvalFile: .tools/pikafish-2026-09-06/pikafish.nnue
+counts:
+  games: 30000
+  positions: 5819968
+  unique_positions: 5522935
+  labelled_positions: 5564968
+quality:
+  outcomes:
+    BLACK_WINS: 6403
+    DRAW: 17129
+    RED_WINS: 6468
+  reasons:
+    CHECKMATE: 11025
+    ADJUDICATED: 3554
+    INSUFFICIENT_MATERIAL: 2371
+    MOVE_LIMIT: 7008
+    STALEMATE: 1844
+    REPETITION: 4196
+    PERPETUAL_CHECK: 2
+  duplicate_rate: 0.051
+  top_line_is_not_the_move_played: 71815
+cost:
+  cpu_hours: 18.426
+  wall_seconds: 8291.8
+  workers: 8
+files:
+- name: format.json
+  bytes: 201
+  sha256: 317e90434452358881dbb9bf72ad07d7fa5fa1484f03b4196ff1b5c649852072
+- name: games.bin
+  bytes: 240000
+  sha256: e36c3074f787a905cb22c76c8d919f1359136d6a6e46cb5b1e515abf27ed5673
+- name: moves.bin
+  bytes: 11639936
+  sha256: 39ead25c8a28123e5d58858a4c561ce90e11d546df0fe9d69599f2882886f1d9
+- name: ply.cand_move.bin
+  bytes: 46559744
+  sha256: cb8f53dd4e9e74e846e46f0c3be41aaf163a33eed96a2856812d38200ff7940c
+- name: ply.cand_value.bin
+  bytes: 46559744
+  sha256: eec729568aabea6e19ed47834ebe837c797d8aa767f6827123d8c670fac57faa
+- name: starts.bin
+  bytes: 0
+  sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+content_hash: 60826dba4b750b92c874458056ed1da36f02b220d64dd8aaeefb32d4a8119028

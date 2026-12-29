@@ -60,6 +60,7 @@ def main() -> None:
         **spec["manifest"],
         "unit": "game",
         "schema": "games-v1",
+        "augmentation": [],  # D-028: a lot holds original data only
         "labels": labels,
         "generated_by": {
             "command": " ".join(sys.argv),

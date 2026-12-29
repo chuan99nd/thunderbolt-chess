@@ -1,0 +1,13 @@
+# Input of scripts/write_recipe.py. The augmented arm of the baseline pair (D-029, D-030).
+id: REC-002-pikafish-main-mirror-half
+lots:
+  - {id: LOT-002-pikafish-main, weight: 1}
+split: {validation_every: 20}
+augmentation:
+  - {method: mirror-lr, share: 0.5}
+notes: >-
+  The augmented arm of the baseline pair: REC-001 with each training sample
+  mirrored left to right with probability one half. The colour swap first
+  chosen for this arm was dropped on 2026-12-29 (D-030): the baseline reads
+  the board from the side to move's view, where a colour-swapped sample is
+  the same input. Validation is not augmented.

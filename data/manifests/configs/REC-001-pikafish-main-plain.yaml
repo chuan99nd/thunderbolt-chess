@@ -1,0 +1,11 @@
+# Input of scripts/write_recipe.py. The plain arm of the baseline pair (D-029).
+id: REC-001-pikafish-main-plain
+lots:
+  - {id: LOT-002-pikafish-main, weight: 1}
+split: {validation_every: 20}
+augmentation: []
+notes: >-
+  The plain arm of the baseline pair: LOT-002 as stored, every 20th game
+  held out for validation. Its partner is REC-002, which differs only in
+  its augmentation; with one seed the two read the same positions in the
+  same order.

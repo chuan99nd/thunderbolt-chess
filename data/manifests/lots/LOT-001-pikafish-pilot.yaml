@@ -11,6 +11,7 @@ notes: 'Pilot. Each game opens with 8 uniformly random plies (9 in odd-numbered 
   repetition (D-020), and games of 300 plies are adjudicated drawn.'
 unit: game
 schema: games-v1
+augmentation: []
 labels:
   move: the engine's move
   ply.value: its score, int16, -32768 = none
