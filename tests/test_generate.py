@@ -66,9 +66,10 @@ def test_generated_games_are_valid_and_labelled(tmp_path) -> None:
     values = lot.ply_columns["value"]
     for game in range(len(lot)):
         first, moves = int(lot.offsets[game]), lot.game_moves(game)
-        assert (values[first : first + 4] == NO_VALUE).all()
-        position = lot.position(game, 4)
-        for ply in range(4, len(moves)):  # every engine ply carries the engine's answer
+        opening = 4 + game % 2  # odd games open with one more random ply
+        assert (values[first : first + opening] == NO_VALUE).all()
+        position = lot.position(game, opening)
+        for ply in range(opening, len(moves)):  # every engine ply carries the engine's answer
             best, score = expected(position)
             assert (move_to_text(int(moves[ply])), int(values[first + ply])) == (best, score)
             position.push(int(moves[ply]))

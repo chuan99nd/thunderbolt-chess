@@ -28,7 +28,9 @@ class EngineGamesConfig:
     nodes: int  # search budget per move
     games: int
     seed: int
-    random_plies: int  # uniformly random legal moves that open each game
+    # Uniformly random legal moves that open each game; odd-numbered games get
+    # one more, so that the engine's first move falls to each side equally.
+    random_plies: int
     max_plies: int  # a game this long is adjudicated a draw
     workers: int = 1  # does not change the result
     engine_options: dict[str, str | int] = field(default_factory=dict)
@@ -43,10 +45,11 @@ def play_game(engine: Engine, config: EngineGamesConfig, index: int) -> dict[str
     rng = random.Random(f"{config.seed}:{index}")
     engine.new_game()
     position, moves, values, keys = Position(), [], [], []
+    random_plies = config.random_plies + index % 2
     outcome, reason = position.outcome()
     while outcome == Outcome.ONGOING and len(moves) < config.max_plies:
         keys.append(position.key)
-        if len(moves) < config.random_plies:
+        if len(moves) < random_plies:
             move, value = rng.choice(position.legal_moves()), None
         else:
             best, value = engine.search([move_to_text(m) for m in moves], config.nodes)
