@@ -7,8 +7,10 @@ requires-python = ">=3.12"
 # Runtime dependencies are added when the first module that needs them lands
 # (INV-10). The ML framework is PyTorch (D-015), added at monitoring step M4.
 dependencies = [
+    "markdown>=3.7",
     "numpy>=2",
     "pyyaml>=6.0.5",
+    "torch>=2.6",
 ]
 
 [dependency-groups]
@@ -27,7 +29,7 @@ packages = ["src/thunderbolt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q -m 'not slow'"
+addopts = "-q -m 'not slow' --durations=5 --durations-min=1.0"
 markers = ["slow: long-running; run with `uv run pytest -m slow`"]
 
 [tool.ruff]

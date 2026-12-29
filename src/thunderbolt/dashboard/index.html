@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thunderbolt Chess — lab</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="bar">
+  <strong>Thunderbolt Chess</strong>
+  <nav>
+    <a href="#model">Model</a><a href="#play">Play</a><a href="#position">Input</a><a href="#ideas">Improve</a>
+    <a href="#experiment">Experiment</a><a href="#arena">Arena</a><a href="#runs">Runs</a>
+  </nav>
+  <select id="version" aria-label="Model version"></select>
+</header>
+<main>
+  <section id="model">
+    <h1 id="model-name"></h1>
+    <p id="model-summary" class="lead"></p>
+    <div id="tiles" class="tiles"></div>
+    <form id="shape" class="controls"></form>
+    <p id="shape-note" class="note" role="status"></p>
+    <div id="diagram" class="card scroll"></div>
+    <div class="two">
+      <figure class="card"><figcaption>FLOPs per evaluation, by block</figcaption><div id="flops"></div></figure>
+      <figure class="card"><figcaption>Parameters, by block</figcaption><div id="parameters"></div></figure>
+    </div>
+    <p class="note">The dashed mark is the version as registered. Counted on the real network; matrix products only.</p>
+    <details><summary>Table of blocks</summary><div id="blocks" class="scroll"></div></details>
+  </section>
+
+  <section id="play">
+    <h2>Play against the machine</h2>
+    <form id="setup" class="controls"></form>
+    <p id="opponent-note" class="note"></p>
+    <div class="table">
+      <div class="card" id="play-board"></div>
+      <div>
+        <p id="play-status" class="status" role="status"></p>
+        <p id="play-cost" class="note"></p>
+        <div class="controls"><button id="play-undo" type="button">Take back</button></div>
+        <ol id="play-moves" class="moves"></ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="position">
+    <h2>What the network reads, and what it may answer</h2>
+    <p class="lead">Choose a piece, then a marked point, to play a move. The left board is the game; the right one is the same position in the mover's view, which is all the network gets.</p>
+    <div class="controls"><button id="undo" type="button">Take back</button><button id="restart" type="button">Start position</button></div>
+    <div class="two boards">
+      <figure class="card"><figcaption id="game-caption"></figcaption><div id="game"></div></figure>
+      <figure class="card"><figcaption>Network input: 90 piece codes</figcaption><div id="seen"></div></figure>
+    </div>
+    <p id="mask" class="note" role="status"></p>
+  </section>
+
+  <section id="ideas">
+    <h2>Where it can be improved</h2>
+    <div id="design" class="prose"></div>
+  </section>
+
+  <section id="experiment"><div id="experiments"></div></section>
+
+  <section id="arena">
+    <h2>Arena results</h2>
+    <div class="controls"><label>Results of <select id="who"></select></label></div>
+    <div id="results"></div>
+    <div id="replay"></div>
+  </section>
+
+  <section id="runs">
+    <h2>Runs</h2>
+    <div id="run-list"></div>
+    <div id="run-detail"></div>
+  </section>
+</main>
+<div id="tip" role="tooltip" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>

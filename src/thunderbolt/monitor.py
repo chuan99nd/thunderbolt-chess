@@ -7,9 +7,11 @@ docs/MONITORING.md section 2.
 
 from __future__ import annotations
 
+import gzip
 import json
 import os
 import platform
+import shutil
 import subprocess
 import sys
 import time
@@ -19,6 +21,8 @@ from importlib import metadata
 from pathlib import Path
 from types import TracebackType
 from typing import Any
+
+from thunderbolt.hashing import file_sha256
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -42,6 +46,9 @@ FACTORS = (
 NAMESPACES = ("train", "infer", "quality", "strength", "rules", "sys", "budget", "data")
 
 _FLUSH_SECONDS = 1.0
+
+# Compressed metrics above this stay out of git; their hash goes in instead.
+_PUBLISH_BYTES = 5_000_000
 
 
 class DirtyTreeError(RuntimeError):
@@ -214,17 +221,85 @@ class RunRecord:
     summary: dict[str, dict[str, Any]]
 
 
+def publish(run_dir: Path, repo: Path = REPO) -> Path:
+    """Copies a finished run's record into its experiment's ``results/``, to be committed.
+
+    Every run gets a folder named by its run ID, which no other run shares,
+    so results published on different machines merge in git without a
+    conflict. What is published is final (INV-7): publishing the same run
+    again changes nothing, and a record that differs is refused.
+    Checkpoints stay behind; the model store is their place.
+    """
+    run_dir = Path(run_dir)
+    record = json.loads((run_dir / "run.json").read_text())
+    if record["status"] == "running" or record["debug"]:
+        state = "a debug run" if record["debug"] else "still marked running"
+        raise ValueError(f"{record['run_id']} is {state}: it is not a result")
+    if record["experiment"] is None:
+        raise ValueError(f"{record['run_id']} names no experiment, so it has no results folder")
+    folders = list((repo / "experiments").glob(f"{record['experiment'][:7]}-*"))
+    if len(folders) != 1:
+        raise ValueError(f"{len(folders)} experiment folders match {record['experiment']!r}")
+
+    files = {n: (run_dir / n).read_bytes() for n in ("run.json", "summary.json", "events.jsonl")}
+    # no timestamp inside, so the same metrics always give the same bytes
+    packed = gzip.compress((run_dir / "metrics.jsonl").read_bytes(), mtime=0)
+    if len(packed) <= _PUBLISH_BYTES:
+        files["metrics.jsonl.gz"] = packed
+    else:
+        metrics = run_dir / "metrics.jsonl"
+        left = {"path": str(metrics), "bytes": metrics.stat().st_size}
+        left["sha256"] = file_sha256(metrics)
+        files["metrics.elsewhere.json"] = (json.dumps(left, indent=2) + "\n").encode()
+
+    # a match keeps every game it played: they are its raw result (D-025)
+    for path in sorted((run_dir / "games").glob("*")):
+        files[f"games/{path.name}"] = path.read_bytes()
+
+    target = folders[0] / "results" / record["run_id"]
+    if target.exists():
+        found = {
+            path.relative_to(target).as_posix(): path.read_bytes()
+            for path in target.rglob("*")
+            if path.is_file()
+        }
+        if found != files:
+            raise FileExistsError(f"{target} holds a different record; results are never edited")
+        return target
+    partial = target.with_name(f".partial-{target.name}")
+    shutil.rmtree(partial, ignore_errors=True)
+    partial.mkdir(parents=True)
+    for name, content in files.items():
+        (partial / name).parent.mkdir(exist_ok=True)
+        (partial / name).write_bytes(content)
+    partial.rename(target)
+    return target
+
+
+def read_metrics(directory: Path) -> list[dict[str, Any]]:
+    """The metric samples of a run, live or published; empty if they were left out of git."""
+    packed = Path(directory) / "metrics.jsonl.gz"
+    if packed.exists():
+        text = gzip.decompress(packed.read_bytes()).decode()
+    elif (Path(directory) / "metrics.elsewhere.json").exists():
+        return []
+    else:
+        text = (Path(directory) / "metrics.jsonl").read_text()
+    return _records(text)
+
+
+def _records(text: str) -> list[dict[str, Any]]:
+    # A run still being written may end in half a line.
+    return [json.loads(line) for line in text.split("\n")[:-1]]
+
+
 def read_run(directory: Path) -> RunRecord:
     directory = Path(directory)
-
-    def lines(name: str) -> list[dict[str, Any]]:
-        return [json.loads(line) for line in (directory / name).read_text().splitlines()]
-
     summary_path = directory / "summary.json"
     return RunRecord(
         run=json.loads((directory / "run.json").read_text()),
-        metrics=lines("metrics.jsonl"),
-        events=lines("events.jsonl"),
+        metrics=read_metrics(directory),
+        events=_records((directory / "events.jsonl").read_text()),
         # A run that was killed has no summary; its status still says "running".
         summary=json.loads(summary_path.read_text()) if summary_path.exists() else {},
     )

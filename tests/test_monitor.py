@@ -1,5 +1,7 @@
 """Tests for the run-record writer, monitoring step M1."""
 
+import hashlib
+import json
 import math
 import subprocess
 import time
@@ -10,21 +12,6 @@ import pytest
 from thunderbolt import monitor
 
 FACTORS = dict.fromkeys(monitor.FACTORS)
-
-
-@pytest.fixture
-def repo(tmp_path: Path) -> Path:
-    """A small git repository with one clean commit."""
-    root = tmp_path / "repo"
-    root.mkdir()
-    (root / "code.py").write_text("x = 1\n")
-    for command in (
-        ["git", "init", "-q"],
-        ["git", "add", "."],
-        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "one"],
-    ):
-        subprocess.run(command, cwd=root, check=True)
-    return root
 
 
 def test_record_round_trips(repo: Path, tmp_path: Path) -> None:
@@ -173,3 +160,87 @@ def test_logging_costs_under_two_percent_of_a_one_millisecond_step(
             per_call = min(per_call, (time.perf_counter() - start) / calls)
     assert 4 * per_call < 0.02 * 1e-3, f"{per_call * 1e6:.2f} µs per call"
     assert len(monitor.read_run(run.directory).metrics) == 5 * calls
+
+
+@pytest.fixture
+def lab(repo: Path) -> Path:
+    """The small repository with one experiment folder, committed."""
+    folder = repo / "experiments" / "EXP-001-toy"
+    folder.mkdir(parents=True)
+    (folder / "plan.md").write_text("plan\n")
+    commit(repo, "plan")
+    return repo
+
+
+def commit(repo: Path, message: str) -> None:
+    name = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    subprocess.run(["git", *name, "commit", "-qm", message], cwd=repo, check=True)
+
+
+def finished_run(repo: Path, runs: Path, **more: object) -> Path:
+    factors = dict.fromkeys(monitor.FACTORS)
+    options = {"experiment": "EXP-001", "factors": factors, "config": {}, "repo": repo} | more
+    with monitor.start_run(runs, "train", **options) as run:
+        run.log("train/loss", 2.5, step=1)
+        run.summarize("train/loss", 2.5, n=1, interval=None)
+    return run.directory
+
+
+def test_a_published_run_reads_back_and_is_final(lab: Path, tmp_path: Path) -> None:
+    run = finished_run(lab, tmp_path / "runs")
+    target = monitor.publish(run, lab)
+    assert target == lab / "experiments" / "EXP-001-toy" / "results" / run.name
+    assert monitor.read_run(target) == monitor.read_run(run)
+    assert monitor.publish(run, lab) == target  # again, and nothing changes
+    (run / "summary.json").write_text("{}")
+    with pytest.raises(FileExistsError, match="never edited"):
+        monitor.publish(run, lab)
+
+
+def test_results_of_two_machines_merge_without_a_conflict(lab: Path, tmp_path: Path) -> None:
+    other = tmp_path / "other"
+    subprocess.run(["git", "clone", "-q", str(lab), str(other)], check=True)
+    names = set()
+    for machine in (lab, other):
+        run = finished_run(machine, tmp_path / f"runs-{machine.name}")
+        monitor.publish(run, machine)
+        commit(machine, "results")
+        names.add(run.name)
+    pull = ["-c", "user.name=t", "-c", "user.email=t@example.com", "pull", "-q", "--no-rebase"]
+    subprocess.run(["git", *pull, "--no-edit"], cwd=other, check=True)
+    results = other / "experiments" / "EXP-001-toy" / "results"
+    assert {path.name for path in results.iterdir()} == names and len(names) == 2
+
+
+def test_what_is_not_a_result_is_not_published(lab: Path, tmp_path: Path) -> None:
+    runs = tmp_path / "runs"
+    with pytest.raises(ValueError, match="names no experiment"):
+        monitor.publish(finished_run(lab, runs, experiment=None), lab)
+    with pytest.raises(ValueError, match="0 experiment folders"):
+        monitor.publish(finished_run(lab, runs, experiment="EXP-009"), lab)
+    with pytest.raises(ValueError, match="debug run"):
+        monitor.publish(finished_run(lab, runs, debug=True), lab)
+    options = {"config": {}, "factors": dict.fromkeys(monitor.FACTORS), "repo": lab}
+    run = monitor.start_run(runs, "train", experiment="EXP-001", **options)
+    with pytest.raises(ValueError, match="still marked running"):
+        monitor.publish(run.directory, lab)
+    run.finish()
+
+
+def test_metrics_too_large_for_git_are_left_out_by_hash(
+    lab: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(monitor, "_PUBLISH_BYTES", 10)
+    run = finished_run(lab, tmp_path / "runs")
+    target = monitor.publish(run, lab)
+    left = json.loads((target / "metrics.elsewhere.json").read_text())
+    assert left["sha256"] == hashlib.sha256((run / "metrics.jsonl").read_bytes()).hexdigest()
+    assert monitor.read_metrics(target) == []
+
+
+def test_a_run_being_written_is_read_up_to_its_last_whole_line(repo: Path, tmp_path: Path) -> None:
+    run = finished_run(repo, tmp_path / "runs")
+    with (run / "metrics.jsonl").open("a") as handle:
+        handle.write('{"name": "train/lo')
+    assert len(monitor.read_metrics(run)) == 1
