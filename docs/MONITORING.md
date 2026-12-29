@@ -238,7 +238,8 @@ the run config.
 
 A read-only page served from the checkout (D-038):
 `uv run python scripts/dashboard.py`. Built: the model's architecture and
-cost, its input, the experiment's plan, and panels 3 and 4 below without the
+cost, its input, every dataset (how it was made, schema, coverage, labels,
+games), the experiment's plan, and panels 3 and 4 below without the
 verdicts. The others wait for results to show:
 
 1. **North star** — Elo against FLOPs per move, and against ms per move, with

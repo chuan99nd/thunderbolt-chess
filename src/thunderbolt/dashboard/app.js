@@ -110,7 +110,6 @@ function drawModel() {
   const base = version.metadata.budget.measured, estimated = version.metadata.budget.estimated;
   if (!card) { $("tiles").textContent = "Not measured yet."; return; }
   const times = (now, was) => now === was ? "" : `${Number((now / was).toPrecision(3))} × ${version.metadata.version}`;
-  const tile = (name, value, sub) => `<div class="card"><span>${name}</span><b>${value}</b><span>${sub}</span></div>`;
   $("tiles").innerHTML =
     tile("Parameters", short(card.parameters), times(card.parameters, base.parameters) || `estimated ${short(estimated.parameters)}`) +
     tile("FLOPs per evaluation", short(card.flops_per_evaluation), times(card.flops_per_evaluation, base.flops_per_evaluation) || `estimated ${short(Number(estimated.flops_per_evaluation))}`) +
@@ -428,12 +427,38 @@ function lineChart(figure, name, runs) {
   svg.onpointerleave = () => { cross.setAttribute("visibility", "hidden"); tip.hidden = true; };
 }
 
+// ---- a stored game, ply by ply; ``aside`` may add HTML about the position shown
+function replayer(root, aside = () => "") {
+  root.innerHTML = `<div class="table"><div class="card" data-at="board"></div><div>
+    <p data-at="note" class="status" role="status"></p>
+    <label class="note">Ply <input data-at="ply" type="range" min="0" value="0" style="width:100%"></label>
+    <div class="controls"><button type="button" data-at="back">Back</button><button type="button" data-at="on">Forward</button></div>
+    <div data-at="aside"></div></div></div>`;
+  const at = (name) => root.querySelector(`[data-at="${name}"]`);
+  let game;
+  const step = (by) => {
+    at("ply").value = Number(at("ply").value) + by;
+    const n = Number(at("ply").value), m = game.moves[n - 1];
+    at("board").innerHTML = drawBoard(game.boards[n], { name: "Replay", marks: new Set(), last: n ? [Math.floor(m / 90), m % 90] : [] });
+    at("note").textContent = `Ply ${n} of ${game.moves.length}${n ? `: ${n % 2 ? "Red" : "Black"} played ${game.played[n - 1]}` : ""}${n && n <= game.opening_plies ? " (opening)" : ""}`;
+    at("aside").innerHTML = aside(game, n);
+  };
+  at("ply").oninput = () => step(0);
+  at("back").onclick = () => step(-1);
+  at("on").onclick = () => step(1);
+  return (found) => {
+    game = found;
+    at("ply").max = game.moves.length;
+    at("ply").value = game.opening_plies;
+    step(0);
+  };
+}
+
 // ---- arena results, by player
 // Registered weights are one player whatever the match; anything else is its full identity.
 const who = (identity) => identity.match(/^MDL-\d{3}/)?.[0] ?? identity;
 // An engine's file and memory settings are left out where names are shown; the record has them.
 const brief = (identity) => identity.replace(/^uci:/, "").replace(/:nodes=(\d+)/, ", $1 nodes").replace(/:[A-Z]\w*=[^:]*/, "");
-let shownMatch = null;
 function pairings() {
   return data.runs.filter((r) => r.kind === "match").flatMap((r) =>
     Object.keys(r.summary).filter((k) => k.startsWith("strength/score/")).map((k) => {
@@ -495,29 +520,255 @@ $("results").addEventListener("click", async (e) => {
     $("replay").innerHTML = `<h3>${esc(brief(names[a]))} against ${esc(brief(names[b]))}</h3>
       <p>${games.length} games: ${count((g) => won(a, g))} won, ${count((g) => g.outcome === 3)} drawn, ${count((g) => won(b, g))} lost by the first. Red scored ${(100 * (count((g) => g.outcome === 1) + count((g) => g.outcome === 3) / 2) / games.length).toFixed(0)}%. ${Object.entries(reasons).map(([k, n]) => `${esc(k)} ${n}`).join("; ")}.</p>
       <div class="controls"><label>Game<select id="game-pick">${games.map((g) => `<option value="${g.i}">${g.i + 1}: opening ${g.opening + 1}, ${g.red === a ? "first" : "second"} player Red, ${esc(g.ending)}, ${g.plies} plies</option>`).join("")}</select></label></div>
-      <div class="table"><div class="card" id="replay-board"></div><div>
-        <p id="replay-note" class="status" role="status"></p>
-        <label class="note">Ply <input id="ply" type="range" min="0" value="0" style="width:100%"></label>
-        <div class="controls"><button type="button" id="ply-back">Back</button><button type="button" id="ply-on">Forward</button></div></div></div>`;
-    const load = async () => {
-      shownMatch = await get(`/api/game?run=${run.run_id}&game=${$("game-pick").value}`);
-      $("ply").max = shownMatch.moves.length;
-      $("ply").value = shownMatch.opening_plies;
-      step(0);
-    };
-    const step = (by) => {
-      $("ply").value = Number($("ply").value) + by;
-      const n = Number($("ply").value), m = shownMatch.moves[n - 1];
-      $("replay-board").innerHTML = drawBoard(shownMatch.boards[n], { name: "Replay", marks: new Set(), last: n ? [Math.floor(m / 90), m % 90] : [] });
-      $("replay-note").textContent = `Ply ${n} of ${shownMatch.moves.length}${n ? `: ${n % 2 ? "Red" : "Black"} played ${shownMatch.played[n - 1]}` : ""}${n && n <= shownMatch.opening_plies ? " (opening)" : ""}`;
-    };
+      <div id="replay-view"></div>`;
+    const show = replayer($("replay-view"));
+    const load = async () => show(await get(`/api/game?run=${run.run_id}&game=${$("game-pick").value}`));
     $("game-pick").onchange = load;
-    $("ply").oninput = () => step(0);
-    $("ply-back").onclick = () => step(-1);
-    $("ply-on").onclick = () => step(1);
     await load();
   } catch (error) { $("replay").innerHTML = `<p class="note">These games cannot be shown: ${esc(error.message)}</p>`; }
 });
+
+// ---- datasets: one lot at a time, one tab at a time
+const LOT_TABS = { overview: "Overview", generation: "Generation", schema: "Schema", coverage: "Coverage", labels: "Labels", games: "Games" };
+const percent = (part, all) => `${(100 * part / all).toFixed(1)}%`;
+const tile = (name, value, sub) => `<div class="card"><span>${name}</span><b>${value}</b><span>${sub}</span></div>`;
+const facts = (rows) => `<div class="scroll"><table class="facts">${rows.map(([name, value]) => `<tr><th scope="row">${name}</th><td>${value}</td></tr>`).join("")}</table></div>`;
+const linked = (text) => esc(text).replace(/https?:\/\/[^\s)]+/g, (url) => `<a href="${url}">${url}</a>`);
+const lotBytes = (lot) => lot.files.reduce((sum, f) => sum + f.bytes, 0);
+const lotName = (lot) => lot.id.slice(0, 7);
+const lotFigures = new Map();
+let lotDrawing = 0;
+
+async function showLot(asked, tab) {
+  const turn = ++lotDrawing, lots = data.datasets.lots;
+  if (!lots.length) { $("lot-view").innerHTML = `<div class="card">No dataset is registered yet.</div>`; return; }
+  const lot = lots.find((l) => lotName(l) === asked) ?? lots.at(-1);
+  if (!(tab in LOT_TABS)) tab = "overview";
+  $("lots").innerHTML = lots.map((l) => `<a class="card" href="#data/${lotName(l)}/${tab}"${l === lot ? ' aria-current="true"' : ""}>
+    <b>${esc(l.id)}</b><span>${short(l.counts.positions)} positions in ${whole(l.counts.games)} games</span>
+    <span>${esc(l.generated_by?.engine_identity ?? l.kind)}${l.generated_by?.config?.nodes ? `, ${whole(l.generated_by.config.nodes)} nodes per move` : ""}</span></a>`).join("");
+  $("lot-tabs").innerHTML = Object.entries(LOT_TABS).map(([name, text]) =>
+    `<a href="#data/${lotName(lot)}/${name}"${name === tab ? ' aria-current="page"' : ""}>${text}</a>`).join("");
+  const row = $("lot-tabs"), open = row.querySelector("[aria-current]");  // in view on a narrow screen
+  row.scrollLeft = open.offsetLeft - row.offsetLeft - (row.clientWidth - open.offsetWidth) / 2;
+  const view = $("lot-view");
+  if (tab === "games") { showLotGames(view, lot); return; }
+  try {
+    if (!lotFigures.has(lot.id)) {
+      view.innerHTML = `<p class="note">Counting the files of ${esc(lot.id)}…</p>`;
+      lotFigures.set(lot.id, await get(`/api/lot?id=${lot.id}`));
+    }
+    if (turn !== lotDrawing) return;  // another tab was opened meanwhile
+    view.innerHTML = { overview: lotOverview, generation: lotGeneration, schema: lotSchema, coverage: lotCoverage, labels: lotLabels }[tab](lot, lotFigures.get(lot.id));
+  } catch (error) {
+    if (turn === lotDrawing) view.innerHTML = `<p class="note">This dataset cannot be shown: ${esc(error.message)}</p>`;
+  }
+}
+
+function lotOverview(lot, f) {
+  const c = lot.counts, bytes = lotBytes(lot);
+  const recipes = data.datasets.recipes.filter((r) => r.lots.some((l) => l.id === lot.id));
+  return `<div class="tiles">
+      ${tile("Games", whole(c.games), `half of them end within ${whole(f.length_quantiles[1])} plies`)}
+      ${tile("Positions", short(c.positions), `${percent(c.unique_positions, c.positions)} unique`)}
+      ${tile("Labelled positions", short(c.labelled_positions), `${percent(c.labelled_positions, c.positions)} of all`)}
+      ${tile("Size on disk", `${short(bytes)}B`, `${(bytes / c.positions).toFixed(1)} bytes per position`)}
+      ${tile("CPU time", `${lot.cost.cpu_hours.toFixed(1)} hours`, `${(lot.cost.cpu_hours * 3.6e6 / c.labelled_positions).toFixed(1)} ms per label`)}
+    </div>
+    ${facts([
+      ["Kind", `<code>${esc(lot.kind)}</code>, for ${esc(lot.purpose)}`],
+      ["Teacher", esc(lot.teacher ?? "none")],
+      ["Source and licence", linked(lot.source)],
+      ["Notes", esc(lot.notes)],
+      ["Overlap with evaluation", esc(lot.leakage_check)],
+      ["Used by recipes", recipes.map((r) => `<a href="/doc/${r.path}">${esc(r.id)}</a>: 1 game in ${r.split.validation_every} held out; augmentation: ${r.augmentation.map((a) => `${esc(a.method)} on ${percent(a.share, 1)} of samples`).join(", ") || "none"}`).join("<br>") || "none yet"],
+      ["Manifest", `<a href="/doc/${lot.path}">${esc(lot.path)}</a>`],
+    ])}`;
+}
+
+const SETTINGS = {  // config key -> name shown, how the value reads, what it does
+  nodes: ["Nodes per move", whole, "The search budget. The engine stops after about this many nodes, whatever depth that reaches."],
+  multipv: ["Candidate lines (MultiPV)", String, "Lines scored per position. They share the nodes, so more lines make each one weaker."],
+  random_plies: ["Random opening plies", String, "Uniformly random legal moves before the engine takes over; odd-numbered games get one more, so each side starts equally often."],
+  balance_cp: ["Opening balance", (v) => v === null ? "any opening" : `within ${v} centipawns`, "An opening is redrawn until the engine's first score is this close to level."],
+  max_plies: ["Longest game", (v) => `${v} plies`, "A game still open here is adjudicated a draw."],
+  games: ["Games", whole, "Number of games asked for."],
+  seed: ["Seed", String, "Fixes the random openings, and with them every game."],
+  workers: ["Parallel processes", String, "Changes the time taken, not the games."],
+};
+function lotGeneration(lot) {
+  const made = lot.generated_by, config = made.config ?? {}, options = config.engine_options ?? {};
+  const limits = Object.keys(options).filter((name) => /skill|elo|strength/i.test(name));
+  const rows = Object.entries(SETTINGS).filter(([name]) => name in config)
+    .map(([name, [text, show, why]]) => [text, esc(show(config[name])), why]);
+  if (config.nodes) rows.splice(1, 0,
+    ["Search depth", "not fixed, not recorded", "It follows from the nodes: deeper in simple positions, shallower in complex ones."],
+    ["Difficulty", limits.length ? esc(limits.map((n) => `${n} ${options[n]}`).join(", ")) : "no handicap set",
+      limits.length ? "The engine was told to play below its strength." : "No option that weakens the engine was given; the nodes alone limit it."]);
+  rows.push(...Object.entries(options).map(([name, value]) => [`Engine option ${esc(name)}`, esc(value), { Threads: "Search threads per process.", Hash: "Memory for remembered positions, in MB; cleared for every game.", EvalFile: "The engine's evaluation network." }[name] ?? ""]));
+  const opening = "random_plies" in config, steps = [];
+  if (opening) steps.push(`<b>Open.</b> Play ${config.random_plies} or ${config.random_plies + 1} random plies${config.balance_cp ? `, and redraw until the position is within ${config.balance_cp} centipawns of level` : "; the position is kept however unbalanced it is"}.`);
+  if (config.nodes) steps.push(`<b>Search.</b> For each move the engine searches about ${whole(config.nodes)} nodes${config.multipv > 1 ? `, shared between ${config.multipv} candidate lines` : ""}.`, `<b>Label.</b> Its move is played, and its score${config.multipv > 1 ? "s and candidate moves are" : " is"} stored with the position.`);
+  if (config.max_plies) steps.push(`<b>End.</b> Our rules engine decides when the game is over and who won; at ${config.max_plies} plies it is called a draw.`);
+  return `${steps.length ? `<h3>How a game is made</h3><ol class="steps">${steps.map((s) => `<li>${s}</li>`).join("")}</ol>` : ""}
+    <h3>Settings</h3><div class="scroll"><table><tr><th>Setting</th><th>Value</th><th>What it does</th></tr>${rows.map(([a, b, c]) => `<tr><td>${a}</td><td><b>${b}</b></td><td>${c}</td></tr>`).join("")}</table></div>
+    <h3>Provenance</h3>${facts([
+      ["Engine", esc(made.engine_identity ?? "none")],
+      ["Command", `<code>${esc(made.command)}</code>`],
+      ["Commit", `<code>${esc(made.commit)}</code>${made.exploratory ? ", with uncommitted changes" : ", clean tree"}`],
+      ["Time", `${(lot.cost.wall_seconds / 60).toFixed(0)} minutes on ${lot.cost.workers} processes; CPU-hours are the two multiplied`],
+    ])}`;
+}
+
+const FILES = {
+  "format.json": ["the lot", "Schema name, counts and columns; written last, so a lot without it is unfinished"],
+  "games.bin": ["game", "Outcome (u8), reason (u8), number of plies (u16), start position (i32, −1 for the usual one)"],
+  "moves.bin": ["ply", "The move played (u16): from × 90 + to, with a square as rank × 9 + file"],
+  "starts.bin": ["game", "Packed start positions; empty when every game begins from the usual one"],
+};
+function lotSchema(lot) {
+  const total = lotBytes(lot), columns = lot.format.columns;
+  const about = (name) => {
+    if (FILES[name]) return FILES[name];
+    const [scope, column] = name.split(".");
+    const meaning = lot.labels[`${scope}.${column}`] ?? "";
+    return [scope, `${esc(meaning)} (<code>${esc(columns[scope]?.[column] ?? "?")}</code>)`];
+  };
+  return `<p class="lead"><code>${esc(lot.schema)}</code>: a game is stored as its moves, and a position is rebuilt by replaying them. Files are flat little-endian arrays.</p>
+    <div class="scroll"><table><tr><th>File</th><th>One item per</th><th>Contents</th><th class="num">Bytes</th><th class="num">Share</th><th>SHA-256</th></tr>${lot.files.map((file) => {
+      const [per, text] = about(file.name);
+      return `<tr><td><code>${esc(file.name)}</code></td><td>${esc(per)}</td><td>${text}</td><td class="num">${whole(file.bytes)}</td><td class="num">${percent(file.bytes, total)}</td><td title="${file.sha256}"><code>${file.sha256.slice(0, 10)}…</code></td></tr>`;
+    }).join("")}</table></div>
+    <h3>What each item carries</h3>${facts(Object.entries(lot.labels).map(([name, text]) => [`<code>${esc(name)}</code>`, esc(text)]))}
+    ${facts([["Unit", `${esc(lot.unit)}, so models that read a history can use it`], ["Stored augmentation", (lot.augmentation ?? []).map(esc).join(", ") || "none; it is applied while reading"], ["Content hash", `<code>${esc(lot.content_hash)}</code>`]].slice(lot.unit === "game" ? 0 : 1))}
+    <p>Full specification: <a href="/doc/data/README.md">data/README.md</a></p>`;
+}
+
+const RESULTS = { 1: ["Red wins", "var(--s8)"], 3: ["Draw", "var(--axis)"], 2: ["Black wins", "var(--ink)"] };
+const legend = (items) => `<p class="legend">${items.map(([name, colour]) => `<span><i class="key" style="background:${colour}"></i>${name}</span>`).join("")}</p>`;
+// Vertical bars. A bin is { name, parts: [[value, colour], ...], tip, tick: text under it or none }.
+function histogram(name, axis, bins, show = short) {
+  const W = 480, H = 220, L = 52, R = 8, T = 10, B = 38, total = (b) => b.parts.reduce((sum, [v]) => sum + v, 0);
+  const most = Math.max(...bins.map(total)) || 1, wide = (W - L - R) / bins.length;
+  const y = (v) => T + (H - T - B) * (1 - v / most);
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${name}">
+    ${ticks(0, most).map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(${v ? "--grid" : "--axis"})"/><text class="soft" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${show(v)}</text>`).join("")}
+    ${bins.map((bin, i) => {
+      let under = 0;
+      const x = L + i * wide, last = bin.parts.findLastIndex(([v]) => v > 0);
+      return `<g data-tip="${esc(bin.tip)}"><rect x="${x}" y="${T}" width="${wide}" height="${H - T - B}" fill="transparent"/>${bin.parts.map(([v, fill], k) => {
+        const low = y(under), high = y(under += v), tall = Math.max(0, low - high - (k < last ? 1 : 0)), w = wide - 2;
+        const r = k === last ? Math.min(3, tall, w / 2) : 0;
+        return tall ? `<path d="M${x + 1} ${low}v${r - tall}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}v${tall - r}z" fill="${fill}"/>` : "";
+      }).join("")}${bin.tick === undefined ? "" : `<text class="soft" x="${x + wide / 2}" y="${H - B + 16}" text-anchor="middle">${bin.tick}</text>`}</g>`;
+    }).join("")}<text class="soft" x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">${axis}</text></svg>`;
+}
+const chart = (title, note, body, head, rows) => `<figure class="card"><figcaption>${title}</figcaption>${body}<p class="note">${note}</p>
+  <details><summary>Table</summary><div class="scroll"><table><tr>${head.map((h, i) => `<th${i ? ' class="num"' : ""}>${h}</th>`).join("")}</tr>${rows.map((row) => `<tr>${row.map((cell, i) => `<td${i ? ' class="num"' : ""}>${cell}</td>`).join("")}</tr>`).join("")}</table></div></details></figure>`;
+
+function lotCoverage(lot, f) {
+  const c = lot.counts, games = c.games, by = { 1: 0, 2: 0, 3: 0 };
+  for (const e of f.endings) by[e.outcome] = (by[e.outcome] ?? 0) + e.games;
+  const lengths = f.lengths.map((n, i) => {
+    const from = i * f.length_band, name = `${from}–${from + f.length_band - 1}`;
+    return { name, n, parts: [[n, "var(--s1)"]], tick: i % 3 ? undefined : from, tip: `<b>${whole(n)} games</b><br>${name} plies` };
+  });
+  const pieces = f.pieces.map((n, i) => ({ name: i, n, parts: [[n, "var(--s1)"]], tick: i % 5 ? undefined : i, tip: `<b>${whole(n)} positions</b> (${percent(n, c.positions)})<br>${i} pieces on the board` })).slice(2);
+  const most = f.endings[0].games;
+  return `<div class="tiles">
+      ${tile("Unique positions", percent(c.unique_positions, c.positions), `${whole(c.positions - c.unique_positions)} repeats; mirror images count as different`)}
+      ${f.openings === undefined ? "" : tile("Different openings", whole(f.openings), `boards where the engine took over, in ${whole(f.opened)} games`)}
+      ${tile("Drawn games", percent(by[3], games), `Red won ${percent(by[1], games)}, Black ${percent(by[2], games)}`)}
+      ${tile("Game length", `${whole(f.length_quantiles[1])} plies`, `median; 80% lie between ${whole(f.length_quantiles[0])} and ${whole(f.length_quantiles[2])}`)}
+    </div>
+    <div class="card"><b>How the games ended</b>${legend(Object.values(RESULTS))}
+      <div class="scroll"><table><tr><th>Ending</th><th class="num">Games</th><th class="num">Share</th><th style="width:45%"></th></tr>${f.endings.map((e) => `<tr><td>${esc(e.text)}</td><td class="num">${whole(e.games)}</td><td class="num">${share(e.games, games)}</td>
+        <td><div style="height:14px;margin-top:4px;border-radius:0 4px 4px 0;min-width:2px;width:${100 * e.games / most}%;background:${RESULTS[e.outcome]?.[1] ?? "var(--axis)"}"></div></td></tr>`).join("")}</table></div></div>
+    <div class="two">
+      ${chart("Length of the games", `Bands of ${f.length_band} plies.`, histogram("Games by length", "plies", lengths), ["Plies", "Games"], lengths.map((b) => [b.name, whole(b.n)]))}
+      ${chart("Phase of the game", "Pieces left on the board: 32 at the start, few in an endgame.", histogram("Positions by pieces on the board", "pieces on the board", pieces), ["Pieces", "Positions"], pieces.map((b) => [b.name, whole(b.n)]))}
+    </div>`;
+}
+
+function lotLabels(lot, f) {
+  if (!f.score_bands) return `<div class="card">This dataset holds no teacher scores.</div>`;
+  const edge = f.score_edge, step = f.score_band, end = f.score_bands.length - 1;
+  const bands = f.score_bands.map((wdl, i) => {
+    const from = -edge + (i - 1) * step, n = wdl[0] + wdl[1] + wdl[2];
+    const name = i === 0 ? `below −${edge}` : i === end ? `${edge} or more` : `${from} to ${from + step - 1}`.replaceAll("-", "−");
+    return { name, wdl, n, tick: i === 0 || i === end || (i - 1) % 5 ? undefined : String(from).replace("-", "−") };
+  });
+  const kinds = [["Won", "var(--s1)"], ["Drawn", "var(--axis)"], ["Lost", "var(--s2)"]];
+  const spread = bands.map((b) => ({ ...b, parts: [[b.n, "var(--s1)"]], tip: `<b>${whole(b.n)} positions</b> (${percent(b.n, f.labelled)})<br>score ${b.name}` }));
+  const result = bands.map((b) => ({ ...b, parts: b.wdl.map((v, k) => [b.n ? v / b.n : 0, kinds[k][1]]), tip: `score ${b.name}<br>${kinds.map(([k], j) => `<b>${b.n ? percent(b.wdl[j], b.n) : "—"}</b> ${k.toLowerCase()}`).join("<br>")}` }));
+  const lines = f.lines.length > 2;
+  const quality = lot.quality, played = quality.top_line_is_not_the_move_played;
+  const absent = "<b>Not in the manifest</b>";
+  return `<div class="tiles">
+      ${tile("Labelled", percent(f.labelled, lot.counts.positions), "the random opening plies have no label")}
+      ${tile("Close to level", percent(f.level, f.labelled), `score within ${step} centipawns of 0`)}
+      ${lines ? tile(`All ${f.lines.length - 1} candidates present`, percent(f.lines.at(-1), f.labelled), "fewer when there are few legal moves, or the search was cut off") : ""}
+      ${played === undefined ? "" : tile("Top line not played", percent(played, f.labelled), "the engine's final choice was another move")}
+    </div>
+    <div class="two">
+      ${chart("Teacher's score", `Centipawns, for the side to move. The outer bars hold everything beyond ±${edge}, forced mates included.`, histogram("Positions by score", "score", spread), ["Score", "Positions"], bands.map((b) => [b.name, whole(b.n)]))}
+      ${chart("Does the score foretell the result?", "How the game ended for the side to move. Both sides are the teacher itself, and positions of one game are not independent.", legend(kinds) + histogram("Result by score", "score", result, (v) => `${Math.round(100 * v)}%`), ["Score", "Won", "Drawn", "Lost"], bands.map((b) => [b.name, ...b.wdl.map((v) => b.n ? percent(v, b.n) : "—")]))}
+    </div>
+    <h3>What is known about quality</h3>
+    ${facts([
+      ["Duplicates", `${percent(quality.duplicate_rate, 1)} of positions`],
+      ["Overlap with evaluation", esc(lot.leakage_check)],
+      ["Label noise", `${absent}; small trials are in the notes below`],
+      ["Teacher's Elo at this setting", absent],
+      ["Yield: strength of a model trained on it", absent],
+    ])}
+    <p class="note">Yield is the measure that counts here (<a href="/doc/docs/COMPUTE.md">docs/COMPUTE.md</a>, section 8); the others only explain it.</p>
+    <details><summary>Open question Q-003: trials on these labels</summary><div class="prose">${data.datasets.notes}</div></details>`;
+}
+
+function showLotGames(view, lot) {
+  const count = lot.counts.games;
+  view.innerHTML = `<form class="controls"><label>Game, 1 to ${whole(count)}<input type="number" name="game" min="1" max="${count}" value="1" required></label>
+    <button type="submit">Show</button><button type="button" name="any">Random game</button></form>
+    <p class="note" role="status"></p><div></div>`;
+  const form = view.querySelector("form"), note = view.querySelector(".note"), input = form.elements.game;
+  const score = (v) => Math.abs(v) > 31000 ? `forced mate, ${v > 0 ? "winning" : "losing"}` : `${v > 0 ? "+" : ""}${v}`.replace("-", "−");
+  const show = replayer(view.lastElementChild, (g, n) => {
+    if (n === g.moves.length) return `<p class="note">End of the game. ${esc(g.ending)}.</p>`;
+    if (!g.lines[n].length) return `<p class="note">Next: ${g.played[n]}, with no label.</p>`;
+    return `<h3>Teacher's label here</h3><table><tr><th>Move</th><th>Score for the side to move</th></tr>${g.lines[n].map((l) => `<tr><td>${l.move ?? "—"}${l.move === g.played[n] ? " (played)" : ""}</td><td>${score(l.score)}</td></tr>`).join("")}</table>`;
+  });
+  let turn = 0;
+  const load = async () => {
+    const mine = ++turn;
+    try {
+      const game = await get(`/api/lot_game?id=${lot.id}&game=${Number(input.value) - 1}`);
+      if (mine !== turn) return;
+      note.textContent = `${game.ending}, ${game.moves.length} plies.`;
+      show(game);
+    } catch (error) { note.textContent = `This game cannot be shown: ${error.message}`; }
+  };
+  form.onsubmit = (e) => { e.preventDefault(); load(); };
+  form.elements.any.onclick = () => { input.value = 1 + Math.floor(Math.random() * count); load(); };
+  load();
+}
+
+// ---- one section at a time, named by the address: #runs, #data/LOT-001/labels
+let shownPage = null;
+function route() {
+  const [asked, ...rest] = location.hash.slice(1).split("/");
+  const pages = [...document.querySelectorAll("main > section")];
+  const page = pages.find((s) => s.id === asked) ?? pages[0];
+  for (const s of pages) s.hidden = s !== page;
+  for (const a of document.querySelectorAll(".bar nav a"))
+    a.hash === `#${page.id}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  $("version").hidden = !["model", "position", "ideas"].includes(page.id);
+  if (page.id !== shownPage) scrollTo(0, 0);
+  shownPage = page.id;
+  if (page.id === "data" && data) showLot(...rest);
+}
+addEventListener("hashchange", route);
+route();
 
 // ---- start, then look for new runs while the page is in view
 $("version").addEventListener("change", (e) => {
@@ -529,6 +780,7 @@ async function start() {
   version = data.versions[data.versions.length - 1];
   $("version").innerHTML = data.versions.map((v) => `<option${v === version ? " selected" : ""}>${esc(v.ref)}</option>`).join("");
   data.runs.filter((r) => r.kind === "train").slice(0, 3).forEach((r, i) => slots.set(r.run_id, i + 1));
+  route();
   showVersion();
   showExperiments();
   showRuns();

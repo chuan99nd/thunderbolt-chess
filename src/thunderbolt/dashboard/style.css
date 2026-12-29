@@ -29,6 +29,24 @@ h3 { font-size: 16px; margin: 24px 0 6px; }
 .bar nav { display: flex; flex-wrap: wrap; gap: 14px; flex: 1; }
 .bar nav a { color: var(--ink-2); text-decoration: none; }
 .bar nav a:hover { color: var(--ink); }
+.bar nav a[aria-current] { color: var(--ink); font-weight: 600; box-shadow: 0 2px 0 var(--s1); }
+.tabs { display: flex; overflow-x: auto; gap: 4px; margin: 16px 0; border-bottom: 1px solid var(--axis); }
+.tabs a { padding: 8px 12px; color: var(--ink-2); text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; }
+.tabs a:hover { color: var(--ink); }
+.tabs a[aria-current] { color: var(--ink); font-weight: 600; border-color: var(--s1); }
+.tabs a:focus-visible { outline-offset: -2px; }
+.lots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; margin-top: 12px; }
+.lots a { color: var(--ink); text-decoration: none; }
+.lots a:hover { border-color: var(--axis); }
+.lots a[aria-current] { border-color: var(--s1); box-shadow: inset 0 0 0 1px var(--s1); }
+.lots b, .lots span { display: block; }
+.lots span { color: var(--ink-2); font-size: 13px; }
+.facts th { width: 190px; }
+.facts td { overflow-wrap: anywhere; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; margin: 0 0 8px; }
+.steps { padding-left: 1.4em; max-width: 80ch; }
+.steps li { margin-bottom: 8px; }
+input[type="number"] { font: inherit; width: 8em; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 5px 10px; min-height: 34px; }
 .card { margin: 0; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 .scroll { overflow-x: auto; }
 figcaption { font-weight: 600; margin-bottom: 8px; }

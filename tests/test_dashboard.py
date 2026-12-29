@@ -10,9 +10,13 @@ import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from thunderbolt import arena, dashboard, monitor
+from thunderbolt.dashboard import datasets
+from thunderbolt.data.generate import NO_MOVE, NO_VALUE
+from thunderbolt.data.lots import ADJUDICATED, GamesWriter
 from thunderbolt.rules import Outcome, Position
 
 
@@ -51,7 +55,7 @@ def status(url: str) -> int:
 def test_the_page_finds_every_part_of_the_documents_it_shows(url: str) -> None:
     # the headings it looks for live in documents people edit
     data = json.loads(get(f"{url}/api/snapshot"))
-    parts = [data["research"]]
+    parts = [data["research"], data["datasets"]["notes"]]
     parts += [s for x in data["versions"] + data["experiments"] for s in x["sections"].values()]
     assert all(parts) and data["versions"] and data["experiments"]
     assert data["experiments"][0]["checks"]["all"] > 0
@@ -79,6 +83,7 @@ def test_only_readable_files_of_the_repository_are_served(url: str) -> None:
         assert status(url + path) == 404
     assert status(f"{url}/doc/uv.lock") == 404
     assert status(f"{url}/api/curves?run=../../secret") == 404
+    assert status(f"{url}/api/lot?id=../../secret") == 404
     assert status(f"{url}/api/cost?ref=board-transformer/1.0.0&layers=9999") == 400
     assert status(f"{url}/api/position?ref=board-transformer/1.0.0&moves=0") == 400
 
@@ -170,3 +175,45 @@ def test_a_match_is_kept_with_its_games_and_can_be_replayed(repo: Path, tmp_path
     assert replay["boards"][-1] == [board.piece_at(square) for square in range(90)]
     with pytest.raises(KeyError):
         dashboard.match_game(folder, 4)
+
+
+def test_every_registered_dataset_is_offered(url: str) -> None:
+    found = json.loads(get(f"{url}/api/snapshot"))["datasets"]
+    assert found["lots"] and found["recipes"]
+    for lot in found["lots"]:
+        assert lot["format"]["games"] == lot["counts"]["games"]
+
+
+def test_the_figures_of_a_dataset_match_a_count_by_hand(tmp_path: Path) -> None:
+    pawns = [27 * 90 + 36, 54 * 90 + 45, 36 * 90 + 45]  # a3a4, a6a5, a4xa5: 31 pieces left
+    none = (NO_MOVE, NO_VALUE)
+    with GamesWriter(tmp_path / "lot", {"cand_move": "(2,)<u2", "cand_value": "(2,)<i2"}) as lot:
+        for outcome, scores in ((Outcome.RED_WINS, (-150, 2000)), (Outcome.DRAW, (0, 100))):
+            rows = [[none, none], [(pawns[1], scores[0]), none], [(pawns[2], scores[1]), (1, 0)]]
+            ply = {
+                "cand_move": [[move for move, _ in row] for row in rows],
+                "cand_value": [[value for _, value in row] for row in rows],
+            }
+            lot.add(pawns, outcome, ADJUDICATED, ply=ply)
+
+    found = datasets.figures(tmp_path / "lot")
+    assert found["labelled"] == 4 and found["level"] == 2
+    bands = np.array(found["score_bands"])
+    # Black to move at -150 lost, Red at 2000 won; the draw was 0 and 100
+    assert bands[9].tolist() == [0, 0, 1] and bands[21].tolist() == [1, 0, 0]
+    assert bands[11].tolist() == [0, 1, 0] and bands[12].tolist() == [0, 1, 0]
+    assert bands.sum() == 4
+    assert found["lines"] == [0, 2, 2]
+    assert (found["openings"], found["opened"]) == (1, 2)  # both games open alike
+    assert found["pieces"][32] == 6 and found["lengths"] == [2]
+    assert {e["text"]: e["games"] for e in found["endings"]} == {
+        "Red wins: adjudicated": 1,
+        "Draw: adjudicated": 1,
+    }
+
+    game = datasets.game(tmp_path / "lot", 0)
+    assert game["opening_plies"] == 1 and game["lines"][0] == []
+    assert game["lines"][1] == [{"move": "a6a5", "score": -150}]
+    assert sum(code > 0 for code in game["boards"][3]) == 31
+    with pytest.raises(KeyError):
+        datasets.game(tmp_path / "lot", 2)

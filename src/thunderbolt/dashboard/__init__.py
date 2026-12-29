@@ -1,7 +1,7 @@
 """The owner's view (docs/MONITORING.md section 7): a small read-only web server.
 
 Every page is made from files of this checkout at the moment it is asked
-for: model versions, experiment plans, and run records, both the published
+for: model versions, datasets, experiment plans, and run records, both the published
 ones in ``experiments/*/results/`` and the local ones in ``runs/``. Nothing
 is stored here and nothing is written.
 """
@@ -26,7 +26,7 @@ import markdown
 import numpy as np
 
 from thunderbolt import model_store, monitor
-from thunderbolt.dashboard import play
+from thunderbolt.dashboard import datasets, play
 from thunderbolt.data.lots import GamesLot
 from thunderbolt.rules import Position, move_to_text
 
@@ -61,9 +61,13 @@ def render(text: str, folder: str) -> str:
     return re.sub(r'href="([^"]*)"', link, body)
 
 
-def section(text: str, heading: str) -> str:
-    """The body of the ``##`` section whose title starts with ``heading``; empty if none does."""
-    found = re.search(rf"^## {re.escape(heading)}.*?\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+def section(text: str, heading: str, level: int = 2) -> str:
+    """The body of the section whose title starts with ``heading``; empty if none does.
+
+    ``level`` is the number of ``#`` in front of the title.
+    """
+    title = rf"^#{{{level}}} {re.escape(heading)}"
+    found = re.search(rf"{title}.*?\n(.*?)(?=^#{{2,{level}}} |\Z)", text, re.M | re.S)
     return found[1] if found else ""
 
 
@@ -160,6 +164,7 @@ def _run(source: str, folder: Path) -> dict[str, Any]:
 def snapshot(repo: Path, runs_dir: Path) -> dict[str, Any]:
     """Everything the page shows, except the curves of single runs."""
     research = (repo / "docs" / "MODEL_DESIGN.md").read_text()
+    questions = (repo / "docs" / "OPEN_QUESTIONS.md").read_text()
     return {
         "versions": _versions(repo),
         "experiments": _experiments(repo),
@@ -170,6 +175,8 @@ def snapshot(repo: Path, runs_dir: Path) -> dict[str, Any]:
         ],
         "research": render(section(research, "3."), "docs"),
         "opponents": play.opponents(repo),
+        "datasets": datasets.catalogue(repo)
+        | {"notes": render(section(questions, "Q-003", 3), "docs")},
     }
 
 
@@ -225,16 +232,8 @@ def match_games(folder: Path) -> list[dict[str, Any]]:
 def match_game(folder: Path, index: int) -> dict[str, Any]:
     """One game of a match, with the board after every ply."""
     lot = GamesLot(folder / "games")
-    if not 0 <= index < len(lot):
-        raise KeyError(f"game {index}")
-    moves = lot.game_moves(index)
-    boards, _, _ = lot.boards(np.full(len(moves) + 1, index), np.arange(len(moves) + 1))
-    return {
-        "opening_plies": int(lot.game_columns["opening_plies"][index]),
-        "moves": moves.tolist(),
-        "played": [move_to_text(int(move)) for move in moves],
-        "boards": boards.tolist(),
-    }
+    found = datasets.replay(lot, index)
+    return found | {"opening_plies": int(lot.game_columns["opening_plies"][index])}
 
 
 def position(ref: str, moves: Iterable[int], repo: Path) -> dict[str, Any]:
@@ -356,6 +355,11 @@ class _Handler(BaseHTTPRequestHandler):
                 found = match_games(folder)
             else:
                 found = match_game(folder, int(query["game"]))
+        elif path == "/api/lot":
+            found = datasets.figures(datasets.lot_folder(self._repo, query["id"]))
+        elif path == "/api/lot_game":
+            folder = datasets.lot_folder(self._repo, query["id"])
+            found = datasets.game(folder, int(query["game"]))
         elif path == "/api/position":
             moves = (int(move) for move in query.get("moves", "").split(",") if move)
             found = position(query["ref"], moves, self._repo)
