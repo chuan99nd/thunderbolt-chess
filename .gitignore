@@ -37,3 +37,6 @@ runs/
 
 # Compiled rules core, rebuilt from source on import
 _build/
+
+# External engines, downloaded per machine and never committed (GPL, D-019)
+.tools/

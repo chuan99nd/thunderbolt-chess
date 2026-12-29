@@ -73,8 +73,8 @@ Everything tagged `UNVERIFIED` in the docs, to be cleared in Phase 1–2:
 - Plies per game and effective FLOP/s used in the worked budget estimate
   ([COMPUTE.md](COMPUTE.md) section 7).
 - Perft depth 5 from the start position ([GLOSSARY.md](GLOSSARY.md)).
-- Engine labelling as the cheapest data route, and Pikafish's licence
-  ([OPEN_QUESTIONS.md](OPEN_QUESTIONS.md), Q-003, Q-006).
+- Engine labelling as the cheapest data route
+  ([OPEN_QUESTIONS.md](OPEN_QUESTIONS.md), Q-003).
 - Which federation's chase rules the reference follows; a C compiler on
   Colab; and that rules-engine speed matters to strength per compute
   (D-019, D-020, D-021).

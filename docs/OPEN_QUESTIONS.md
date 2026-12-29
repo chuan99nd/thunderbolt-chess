@@ -56,6 +56,14 @@ Options: self-play from scratch; positions labelled by a strong engine
 terms and in what the experiment then measures. Engine labelling on the
 laptop is probably the cheapest route to a usable signal (`UNVERIFIED`).
 
+Pikafish, checked 2026-12-29 in release `Pikafish-2026-09-06`
+(<https://github.com/official-pikafish/Pikafish/releases>): the program is
+GPL-3.0 (`Copying.txt`); its network file has its own terms
+(`NNUE-License.md`): legal use only, no commercial use without permission,
+and the same for weights derived from it. Whether a model trained on its
+labels counts as derived is not stated. The owner approved a pilot lot; the
+question itself stays open until the pilot is read.
+
 ### Q-004 — Ruleset
 
 Resolved → D-020: the game ends as Fairy-Stockfish rules it. Perpetual
@@ -69,7 +77,7 @@ Resolved → D-015: PyTorch.
 
 A strong open-source engine run at a fixed, limited node count would give a
 stable strength ladder. Pikafish is the obvious candidate; it is GPL-3
-licensed (`UNVERIFIED`), so it would be used only as an external binary over
+licensed (see Q-003), so it would be used only as an external binary over
 its protocol, never linked or copied into this code.
 
 ### Q-007 — Colab

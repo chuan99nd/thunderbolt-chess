@@ -16,6 +16,7 @@ otherwise.
 | --- | --- | --- |
 | `monitor` | run records, metric log, change verdicts, dashboard ([contract](../../docs/MONITORING.md)) | 1; step M1 built |
 | [`rules`](rules/README.md) | board, move generation, game end, repetition ruleset, perft; a C core | 1, built |
+| `uci` | drive an external engine as a separate program: data labelling now, anchor opponents later | 1, built |
 | `arena` | play matches between players under an enforced budget tier | 1 |
 | `rating` | Elo, intervals, round-robin fit, sample-size calculation | 1 |
 | `compute` | FLOP counting, benchmarking | 1 |

@@ -8,6 +8,7 @@ Reads and writes lots, the bodies of training data described in
 | File | Contents |
 | --- | --- |
 | `lots.py` | `GamesWriter`, `GamesLot`, `PositionsWriter`, `PositionsLot` |
+| `generate.py` | games an external engine plays against itself, written as a lot; file hashes for the manifest |
 
 ## Rules
 
@@ -26,6 +27,7 @@ Reads and writes lots, the bodies of training data described in
 
 ## Not built yet
 
-Lot and recipe manifests, hash-verified loading and per-model input
-encoding arrive with the first real lot. So does the NNUE feature decoder,
+Recipe manifests, hash-verified loading and per-model input encoding
+arrive with the first real lot; `scripts/generate_engine_games.py` already
+writes a lot's manifest. So does the NNUE feature decoder,
 once that family's feature set is designed.
