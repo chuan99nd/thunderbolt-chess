@@ -49,6 +49,10 @@ against the reference.
 | Evaluation (network) | One forward pass of the model. A move may spend one or many. |
 | Lot | One immutable body of training data made in one way for one purpose; the owner's "data batch". "Batch" alone means a minibatch. |
 | Recipe | An immutable description of a training set: lots, shares, filters, order, sampling. What models share when they are "trained on the same data". |
+| Model version | A folder `models/<name>/<MAJOR.MINOR.PATCH>/` holding the code that builds a network, its metadata and its README; frozen once weights of it are registered (D-037). |
+| Model (registered) | One training of a model version: a checkpoint copied into the model store under an `MDL-nnn` ID, immutable files outside git, a manifest in git naming the version (D-024, D-037). A checkpoint in `runs/` is not yet one. |
+| Foul | An illegal move or a move over its budget cap; the arena stops the match (D-025). |
+| Augmentation | A symmetry of the board applied to a sample while it is read, never stored: `mirror-lr`, `color-swap`. A recipe gives each a share (D-028, D-029). |
 | Lineage | The recipe and lot hashes recorded with a model, saying exactly which data it saw. |
 | Factor | Anything that could explain a difference between two runs: code, model, training config, data recipe, seed, tier, evaluation assets. |
 | Confound | A factor that differs between two runs without having been declared. |

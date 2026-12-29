@@ -86,6 +86,12 @@ One implementation per concept. Experiment variants differ by config, not by
 copied code. No placeholder modules, no speculative abstractions, no dead code
 (git remembers). A new module arrives together with its first test.
 
+One exception (D-037): the definition of a model version, in
+`models/<name>/<version>/`, is a record and not a variant. Each version
+carries its own code; a later version copies and changes it; a version with
+registered weights is never edited. Everything a version does not define —
+the interface, the training loop, data, the arena — keeps one implementation.
+
 ## INV-11 — English artifacts
 
 Everything committed to the repo — code, comments, docs, reports, commit
@@ -111,3 +117,13 @@ by superseding the earlier one and updating everything that depended on it,
 and from the top down — never by a silent exception underneath a higher-level
 text. An agent that sees a conflict names it and asks; it neither complies
 silently nor refuses silently.
+
+## INV-14 — A failing test is explained and asked about, never edited to pass
+
+When a test fails, the agent stops and tells the owner, in plain words:
+what the test checks, why it failed, whether the code or the test is wrong
+and how that is known, and what it proposes. It then waits for the owner's
+answer. No test is changed so that it passes — not its expected value, its
+tolerance, its input, nor by skipping, marking or deleting it — without
+the owner's explicit approval of that change. This holds for tests written
+in the same session too.

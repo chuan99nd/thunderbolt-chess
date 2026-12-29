@@ -6,7 +6,12 @@ experiment folders.
 """
 
 import re
+import subprocess
 from pathlib import Path
+
+import yaml
+
+from thunderbolt import model_store
 
 ROOT = Path(__file__).resolve().parents[1]
 SKIP_DIRS = {".git", ".venv", "runs", "node_modules", ".pytest_cache", ".ruff_cache"}
@@ -62,6 +67,7 @@ def test_every_working_folder_has_a_readme():
         "reports",
         "lessons",
         "data",
+        "models",
         "notebooks",
         "scripts",
         "tests",
@@ -132,9 +138,10 @@ def test_decision_log_is_coherent():
     problems = []
     for decision, full_status in index.items():
         # "; narrowed by D-nnn" sends the reader of the index to the later entry.
-        status, _, narrowed_by = full_status.partition("; narrowed by ")
-        if narrowed_by and f"Narrows {decision}" not in entries.get(narrowed_by, ""):
-            problems.append(f"{narrowed_by} does not state 'Narrows {decision}'")
+        status, *narrowed_by = full_status.split("; narrowed by ")
+        for later in narrowed_by:
+            if f"Narrows {decision}" not in entries.get(later, ""):
+                problems.append(f"{later} does not state 'Narrows {decision}'")
         superseded = re.fullmatch(r"superseded by (D-\d{3})", status)
         if superseded:
             if superseded[1] not in entries:
@@ -158,6 +165,12 @@ def test_data_manifests_are_consistent():
     assert len(lot_ids) == len(lots), f"lot manifests not named LOT-nnn-slug.yaml: {lots}"
     assert len(set(lot_ids)) == len(lot_ids), f"duplicate lot numbers: {lot_ids}"
 
+    # D-028: lots store original data only; those from LOT-003 on must say so.
+    for name in lots:
+        manifest = yaml.safe_load((manifests / "lots" / name).read_text(encoding="utf-8"))
+        if name >= "LOT-003" or "augmentation" in manifest:
+            assert manifest.get("augmentation") == [], f"{name}: augmentation must be []"
+
     recipe_ids = []
     for recipe in recipes:
         match = re.match(r"(REC-\d{3})-[a-z0-9-]+\.yaml$", recipe.name)
@@ -166,6 +179,67 @@ def test_data_manifests_are_consistent():
         unknown = set(re.findall(r"LOT-\d{3}", recipe.read_text(encoding="utf-8"))) - set(lot_ids)
         assert not unknown, f"{recipe.name} names lots with no manifest: {sorted(unknown)}"
     assert len(set(recipe_ids)) == len(recipe_ids), f"duplicate recipe numbers: {recipe_ids}"
+
+
+def test_model_manifests_are_named_and_never_rewritten():
+    # D-024: one manifest per model number, and a manifest in git is final.
+    names = [p.name for p in (ROOT / "models" / "manifests").glob("*")]
+    ids = [m[1] for name in names if (m := re.match(r"(MDL-\d{3})-[a-z0-9-]+\.yaml$", name))]
+    assert len(ids) == len(names), f"model manifests not named MDL-nnn-slug.yaml: {names}"
+    assert len(set(ids)) == len(ids), f"duplicate model numbers: {ids}"
+    log = ["git", "log", "--no-renames", "--diff-filter=MD", "--format=", "--name-only"]
+    rewritten = subprocess.run(
+        [*log, "--", "models/manifests"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout.split()
+    assert not rewritten, f"model manifests edited or deleted after commit: {rewritten}"
+
+
+def test_published_results_are_never_rewritten():
+    # INV-7: a mistake is fixed by a new run and an erratum.
+    log = ["git", "log", "--no-renames", "--diff-filter=MD", "--format=", "--name-only"]
+    rewritten = subprocess.run(
+        [*log, "--", "experiments/*/results/*"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    assert not rewritten, f"results edited or deleted after commit: {rewritten}"
+
+
+def test_model_versions_are_laid_out_and_frozen_by_their_weights():
+    # D-037: models/<name>/<MAJOR.MINOR.PATCH>/ with metadata and a README;
+    # a version that has registered weights still has the code they were trained with.
+    models = ROOT / "models"
+    required = {"name", "version", "base", "summary", "changes", "expected", "decisions"}
+    required |= {"interface", "hyperparameters", "inputs", "outputs", "budget"}
+    problems, versions = [], {}
+    for name in sorted(p for p in models.iterdir() if p.is_dir()):
+        if name.name in ("manifests", "weights"):
+            continue
+        for folder in sorted(p for p in name.iterdir() if p.is_dir()):
+            ref = f"{name.name}/{folder.name}"
+            if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*/\d+\.\d+\.\d+", ref):
+                problems.append(f"{ref}: not <name>/<MAJOR.MINOR.PATCH>")
+                continue
+            if not (folder / "README.md").is_file() or not (folder / "metadata.yaml").is_file():
+                problems.append(f"{ref}: needs README.md and metadata.yaml")
+                continue
+            versions[ref] = yaml.safe_load((folder / "metadata.yaml").read_text())
+            if missing := required - set(versions[ref]):
+                problems.append(f"{ref}: metadata lacks {sorted(missing)}")
+    for ref, metadata in versions.items():
+        if f"{metadata.get('name')}/{metadata.get('version')}" != ref:
+            problems.append(f"{ref}: metadata names another version")
+        base = metadata.get("base")
+        if base is not None and (base == ref or base not in versions):
+            problems.append(f"{ref}: base {base!r} is not another version")
+    for path in sorted((models / "manifests").glob("MDL-*.yaml")):
+        manifest = yaml.safe_load(path.read_text())
+        found = model_store.version(manifest["model"], ROOT)["code_hash"]
+        if found != manifest["model_code_hash"]:
+            problems.append(f"{manifest['model']}: code edited after {manifest['id']}")
+    assert not problems, f"model version problems: {problems}"
 
 
 def test_lessons_index_matches_files():

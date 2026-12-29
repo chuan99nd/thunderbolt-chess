@@ -19,8 +19,38 @@ pytest` must be green before every commit and before every paid run (INV-9).
   by the code it tests proves nothing. Record where each reference value came
   from.
 - **Fast by default.** The default suite runs in well under a minute. Mark
-  anything slower with `@pytest.mark.slow` and say how to run it.
+  anything slower with `@pytest.mark.slow`. Every run lists the tests that
+  took over a second, so a creeping one is seen.
 - **Seed everything.** A flaky test is a bug, in the test or in the code.
 - **Test names state the fact checked**, for example
   `test_perft_start_position_depth_3`.
 - One test file per package module, named `test_<module>.py`.
+- Fixtures shared between files live in `conftest.py`.
+
+**When a test fails,** stop, explain it to the owner and ask; never edit a
+test to make it pass (INV-14).
+
+## Which tests to run
+
+Long tests are run for what changed, not for everything (D-026).
+
+| When | Command | Runs |
+| --- | --- | --- |
+| while working | `uv run pytest --changed` | fast tests the uncommitted changes can reach |
+| before a commit | `uv run pytest` | every fast test |
+| before a commit | `uv run pytest --changed -m slow` | slow tests of the changed parts only |
+| several commits back | `uv run pytest --changed-since REF` | the same, for everything that differs from `REF` |
+| before a paid run, at a phase gate | `uv run pytest -m slow` | every slow test |
+
+`--changed` follows the imports in the source (`changed.py`): a module
+selects the tests that import it, directly or through another module; a
+file that is not Python stands for its package, so `core.c` selects every
+user of `rules`; documents and data select the integrity tests; a change it
+cannot place — `pyproject.toml`, `uv.lock`, `conftest.py`, a deleted
+module — selects everything. It prints what it chose, and a line
+`NO TEST REACHES <file>` for a changed file that nothing tests.
+
+It cannot see a dependency that is not an import: a data file read at run
+time, an environment variable, a program started by path from a file whose
+name the test does not mention. That is why the whole fast suite still
+runs before a commit, and why a test that is not fast must be marked slow.

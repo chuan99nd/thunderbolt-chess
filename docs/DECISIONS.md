@@ -16,7 +16,7 @@ Read this table before recording any decision. One row per entry; the
 | D-003 | Tooling baseline: Python 3.12, uv, pytest, ruff; no ML framework yet | project | accepted; narrowed by D-015 |
 | D-004 | Paid compute bought Pay As You Go, 100 units at a time; plan on 600 | project | provisional |
 | D-005 | Monitoring and decision coherence become invariants INV-12, INV-13 | invariant | accepted |
-| D-006 | Monitoring stack: own run files, psutil/NVML/macmon, torch.profiler, ncu, matplotlib dashboard | project | provisional; narrowed by D-010 |
+| D-006 | Monitoring stack: own run files, psutil/NVML/macmon, torch.profiler, ncu, matplotlib dashboard | project | provisional; narrowed by D-010; narrowed by D-038 |
 | D-007 | Money against time: every plan has a budget and a deadline; cheapest runtime that meets the deadline | project | accepted; narrowed by D-021 |
 | D-008 | Data in `data/` is committed through Git LFS | project | accepted |
 | D-009 | The compute budget is a profile of axes with a budget card; estimate first, then measure | project | accepted |
@@ -34,6 +34,22 @@ Read this table before recording any decision. One row per entry; the
 | D-021 | The rules engine is optimised until ideas run out (narrows D-007) | project | accepted |
 | D-022 | Three model families are studied: board transformer, move-sequence decoder, NNUE with alpha-beta (answers Q-001) | project | accepted |
 | D-023 | Lots are stored as compact binary arrays in two schemas, games and packed positions; decoding is done in the C core (narrows D-012) | project | accepted |
+| D-024 | Registered models live in an immutable store outside git, shared by every checkout; their manifests are in git | project | accepted; narrowed by D-037 |
+| D-025 | The arena meets every player through one interface, owns the game, and stores every game with its cost | project | provisional |
+| D-026 | Tests are selected by what a change can reach; the fast suite still runs whole before a commit | project | accepted |
+| D-027 | Rating of a two-player match: pair-level Elo with a delta-method and a bootstrap interval; a one-sided match has no Elo interval | project | accepted |
+| D-028 | Augmentation is applied at load time and declared in manifests; lots hold original data only | project | accepted; narrowed by D-029 |
+| D-029 | A recipe gives each augmentation a share; the baseline is trained as a pair, plain and augmented, reading the same positions | project | accepted; narrowed by D-030 |
+| D-030 | The board transformer reads the board from the side to move's view; the augmented arm of the baseline pair is the left-right mirror alone (narrows D-029) | project | accepted |
+| D-031 | The baseline's value output is win/draw/loss trained on the game's result; the teacher's score is an arm, not part of the control | project | accepted |
+| D-032 | The baseline board transformer has 6 layers of width 128, chosen for the number of runs it allows | project | provisional |
+| D-033 | Training runs keep their loss history; scaling surveys use checkpoint snapshots and a search sweep | project | accepted |
+| D-034 | The baseline's block is a plain pre-LN encoder: GELU, learned absolute positions, feed-forward 2×, 4 heads; the Lc0 techniques are arms | project | accepted |
+| D-035 | The baseline's policy learns the move the teacher played; a distribution over its candidate moves is an arm | project | accepted |
+| D-036 | The baseline's outputs: from–to policy logits over legal moves, a pooled win/draw/loss value, losses weighted 1 : 1; its input is the pieces alone (closes Q-012) | project | accepted |
+| D-037 | A model is a named, semantically versioned folder in `models/` holding its own frozen code, metadata and README; one shared interface in the package; INV-10 gains an exception (narrows D-024) | invariant | accepted |
+| D-038 | The dashboard is a small local web server over the files of the checkout; published runs are one folder each, so machines merge by git (narrows D-006) | project | accepted |
+| D-039 | INV-14 added: a failing test is explained to the owner and asked about, never edited to pass | invariant | accepted |
 
 Status values: `accepted`, `provisional` (in force; revisit at the stated
 point), `superseded by D-nnn`. Either of the first two may be followed by
@@ -583,3 +599,616 @@ Append-only below this line. Keep entries short.
   carries no hash and no history, and tested equal to it. INV-12: the
   speeds above are exploratory and wait for the benchmark script to be
   registered. Q-003 stays open; no lot exists. No conflict.
+
+## D-024 — A model store: immutable files outside git, manifests inside
+
+- **Date:** 2026-12-29 · **By:** owner (asked in chat for weights kept out
+  of git but in this folder, shared between checkouts, immutable once
+  training is confirmed finished, with versioning information in git and
+  instructions for agents); design by agent.
+- **Decision:** a finished run's weights are **registered** as a model
+  `MDL-nnn-slug`. Registration copies the files to the store,
+  `models/weights/` of the main checkout (git-ignored; every worktree
+  resolves to the same place; `THUNDERBOLT_MODEL_STORE` moves it, for
+  Colab), makes them read-only, and writes `models/manifests/<id>.yaml`,
+  which is committed. The manifest holds the run's own `run.json` and
+  `summary.json`, so code commit, configs, data lineage and seeds come from
+  the run and are not retyped, and the size and SHA-256 of every file.
+  Loading checks the files against the manifest and refuses a mismatch.
+  Only a completed, non-debug run yields a model. A manifest is never
+  edited or deleted; a changed model is a new ID, with `parent` naming the
+  one it came from. Contract and procedure: [models/README.md](../models/README.md);
+  code: `thunderbolt.model_store`.
+- **Why:** the arena has to name a model and get exactly those weights,
+  whatever commit is checked out; and a result must say which model it
+  measured (INV-6).
+- **Rejected:** Git LFS as for `data/` (the owner wants weights out of git;
+  checkpoints are larger and more numerous than lots); leaving checkpoints
+  only in `runs/` with a manifest line (nothing to address them by, nothing
+  stops an overwrite); an external tracker such as MLflow or DVC (a heavy
+  dependency for a copy, a hash and a YAML file).
+- **Cost, stated plainly:** the store is one copy on one disk. Git can
+  prove a file is wrong or missing; it cannot bring it back. Back-up is
+  open (Q-011). A manifest embeds the whole run record, library versions
+  included, so it runs to a few hundred lines.
+- **Consistency:** INV-6 and D-012: lineage travels with the model, as the
+  run's own factor list. INV-7 in spirit: registered models are append-only
+  like raw results. D-008 covers `data/` only and is untouched. Working
+  checkpoints stay under `runs/` (MONITORING_PLAN section 6); what changes
+  is where a *kept* checkpoint goes, and `experiments/README.md`,
+  `data/README.md` and MONITORING_PLAN section 6 are updated to say so.
+  D-014: worktrees are not branches, and sharing the store across them is
+  what lets an old commit's code load a model. No model exists, so nothing
+  loses comparability. No conflict.
+
+## D-025 — The arena: one player interface, the arena owns the game
+
+- **Date:** 2026-12-29 · **By:** owner (asked for the arena's interface and
+  the arena itself to be built before any model); design by agent.
+- **Decision:** `thunderbolt.arena`. A player has an `identity` and three
+  methods: `new_game()`, `move(position, history)` returning a move and
+  what it cost (`Spent`: network evaluations and FLOPs), and `close()`. The
+  arena owns the game: it hands the player a copy of the position and the
+  full move history, applies the rules, times every move, adjudicates a
+  game of `max_plies` as drawn, and stops the match with a `Foul` on an
+  illegal move or a move over a per-move cap. Every pairing plays every
+  opening twice with colours swapped. Games are stored in the `games-v1`
+  format (D-023) with per-ply columns for time, evaluations and FLOPs,
+  inside the match's run record. Players are built from a config: `random`,
+  `uci` (an external engine at a fixed node count) or `model` (an ID in the
+  model store, D-024, turned into a player by its family's adapter). No
+  family has an adapter yet.
+- **Why:** the three families of D-022 need different things from a
+  position — a board, a move sequence, a search tree — so the interface
+  gives both the position and the history, and lets a player search on its
+  copy. Built first because every later comparison passes through it.
+- **Rejected:** letting a player keep the game state itself (a bug in one
+  player would then decide the result); a separate game-record format (the
+  lot writer already replays and checks every game).
+- **Cost, stated plainly:** the caps are checked against what the player
+  reports, which is not yet the enforcement METHODOLOGY section 2 asks for;
+  it becomes that when a family's adapter counts network calls in one
+  place. Only a maximum per move is capped: a tier's mean is not, and time
+  is recorded but not capped. Matches run in one process; the time for a
+  1,500-game match is not measured. There is no rating module, so a match
+  gives wins, draws, losses and pair scores, with no Elo and no interval,
+  and supports no claim about strength (INV-2). Openings are random lines
+  until the frozen suite exists, so results are not on its scale.
+  Provisional until the rating pipeline's A/A and recovery tests (INV-5)
+  have run through it.
+- **Consistency:** METHODOLOGY section 2: paired openings, declared rules,
+  complete records, seeded. INV-5: instrument tests are written for the
+  arena itself (an A/A match of a deterministic player scores exactly half
+  in every pair; a player over its budget is caught); the rating tests wait
+  for `rating`. INV-8 and `data/README.md`: match games sit under `runs/`,
+  never under `data/`. INV-12: a match writes a run record through
+  `monitor`. D-020: perpetual chase is still scored as a draw, so no arena
+  result is registered before it is implemented (STATE). Q-002 (tiers) and
+  Q-006 (which anchors) stay open; the `uci` player is the mechanism, not
+  the choice. No conflict.
+- **Revisit when:** `rating` lands; and when the first family adapter is
+  written, to move the evaluation count out of the player's hands.
+
+## D-026 — Tests run by what a change can reach
+
+- **Date:** 2026-12-29 · **By:** owner (asked that a change run only the
+  tests of what changed, so that long tests stop costing time); design by
+  agent, who kept one part of the old rule and says so below.
+- **Decision:** `uv run pytest --changed` runs only the test files that
+  uncommitted changes can affect; `--changed-since REF` does the same for
+  everything that differs from a revision. The selection follows the
+  imports in the source: a module selects the tests that import it,
+  directly or through other modules; a file that is not Python stands for
+  its package (`core.c` selects every user of `rules`); documents and data
+  select the integrity tests; a change that cannot be placed (the project
+  file, the lock file, `conftest.py`, a deleted module) selects everything.
+  A changed file no test reaches is reported. The marker stays separate:
+  `--changed -m slow` runs the slow tests of the changed parts only.
+  Before a commit: the whole fast suite, and the slow tests selected by
+  the change. Every slow test runs before a paid run and at a phase gate.
+- **Why:** the slow tests are the cost — 31 of them, all on the rules
+  engine — and more are coming with matches and training. A change to the
+  monitor has no reason to wait for perft.
+- **Kept from before, against the letter of the request:** the fast suite
+  still runs whole before a commit. The selection reads imports; it cannot
+  see a dependency through a data file, an environment variable or a
+  program started by path, and the whole fast suite is what catches such a
+  miss. It took 25 s on the laptop on 2026-12-29 (`uv run pytest`, 182
+  tests, while another job held 8 cores). The rule that keeps this cheap is
+  the existing one: a test that is not fast is marked slow.
+- **Rejected:** `pytest-testmon` (a dependency and a local database, and it
+  tracks Python lines only, so a change to `core.c` would select nothing);
+  a hand-written table from source files to test files (goes stale
+  silently).
+- **Consistency:** INV-5: a change to an instrument still re-runs its
+  known-answer tests, slow ones included, because they import it. INV-9:
+  all tests before a paid run, unchanged. INV-10: no new dependency; the
+  selection is 100 lines with its own tests. AGENTS.md hand-off step 6 and
+  `tests/README.md` are updated in the same change. No conflict.
+
+## D-027 — Rating a match: two intervals, and none when the score is 0 or 1
+
+- **Date:** 2026-12-29 · **By:** agent, at the owner's request for the
+  rating module.
+- **Decision:** `thunderbolt.rating` implements METHODOLOGY section 2 for
+  two players as written, with these choices where the text leaves room:
+  the standard deviation of pair scores is the sample one (n − 1); the 95%
+  Elo interval is given twice, by the delta method and as percentiles of
+  2,000 seeded resamples of the pairs, and both are printed side by side;
+  a score of exactly 0 or 1 gives an infinite Elo difference and **no** Elo
+  interval, only the score's; fewer than two pairs is an error. A match's
+  run record summarises each pairing's score and Elo with the pair count as
+  `n`. `games_needed` is the sample-size formula of the same section.
+- **Why:** the arena's output was unusable for a claim without it (INV-2).
+  A one-sided match bounds the difference from one side only, and a number
+  with a made-up interval is worse than none.
+- **Not built:** the round-robin fit for many players, anchors on a common
+  scale, and SPRT. A tournament of more than two players is rated pairing
+  by pairing, and those ratings are not on one scale.
+- **Evidence (INV-5):** `tests/test_rating.py`, 2026-12-29. On 2,000
+  simulated matches of 200 pairs with a 40% draw rate and a 60 Elo
+  first-move advantage, the delta-method interval held the true difference
+  in 93–97% of matches, at 0 and at 100 Elo, and its width matched the
+  spread of the estimates within 5%; the bootstrap interval agreed with it
+  within 6 Elo. Two random movers through the arena, 100 pairs: both
+  intervals contain 0. The simulation draws the two games of a pair
+  independently given the colour, so correlation through the opening is
+  not exercised; `sigma_game` and the draw rate of real games are still
+  `UNVERIFIED`.
+- **Consistency:** METHODOLOGY section 2 is followed, not changed; its
+  game-count table is reproduced by a test. `rating` depends on nothing in
+  the package, as the module map requires; `arena` now imports it for the
+  summary. D-025 stays provisional: its caps still rest on what a player
+  reports. No registered result exists. No conflict.
+
+## D-028 — Augmentation is declared in manifests and never stored
+
+- **Date:** 2026-12-29 · **By:** owner (asked in chat for augmentation and
+  its methods in the dataset metadata, and for no duplicated data); design
+  by agent.
+- **Decision:** lot and recipe manifests carry `augmentation`, a list of
+  method names defined in [data/README.md](../data/README.md). A lot holds
+  original data only, so its list is empty; a recipe names what the loader
+  applies while training. A position and its mirrored or colour-swapped
+  image count as one for splits, de-duplication and leakage.
+- **Why:** a stored augmented copy would look like new data, inflate
+  `positions` and `unique_positions`, and could put one position on both
+  sides of a split.
+- **Rejected:** writing augmented lots (the duplication the owner wants
+  avoided, and twice the storage).
+- **Consistency:** D-012 and D-023: lots stay immutable and model-neutral.
+  INV-8: the leakage check gets stricter. The rule that a registered lot is
+  never edited: the owner chose on 2026-12-29 to add `augmentation: []` to
+  LOT-001's manifest anyway, once; its files and `content_hash` are
+  unchanged. A missing field means no augmentation. LOT-002 is being generated by a process
+  started before this, so its manifest may lack the field, with the same
+  meaning. The loader transforms and the mirrored-duplicate check are not
+  built. No conflict.
+
+## D-029 — Augmentation by share while reading; the baseline is a pair
+
+- **Date:** 2026-12-29 · **By:** owner (chose in chat: augmentation while
+  reading; the baseline as two models on the same compute and data, one
+  plain and one with part of the data augmented; LOT-002; mirror on half
+  and colour swap on half; "note and version it fully"); design by agent.
+- **Decision:**
+  1. `thunderbolt.data.augment` applies `mirror-lr` and `color-swap` to
+     decoded batches: boards, side to move, every column of moves, and the
+     game result. Narrows D-028: a recipe's `augmentation` entry is a
+     method **and a share**, the probability that a training sample is
+     transformed; methods are drawn independently. A lot's list stays `[]`.
+  2. `thunderbolt.data.recipes` registers and reads recipes: every lot
+     pinned by content hash, a `recipe_hash` over the whole manifest, files
+     checked on opening, every n-th game of a lot held out for validation,
+     validation never augmented. A run records its data as
+     `REC-nnn@<12 characters of recipe_hash>`.
+  3. The positions drawn depend on the seed alone, and the augmentation
+     choices come from a second stream. Two recipes that differ only in
+     augmentation therefore read the same positions in the same order.
+  4. **The baseline is a pair.** Whatever the first baseline model is, it
+     is trained twice with one model config, one training config, one
+     budget and the same seeds: on `REC-001-pikafish-main-plain` and on
+     `REC-002-pikafish-main-mirror-swap-half` (LOT-002; mirror 0.5 and
+     colour swap 0.5, so a quarter of the samples stay as stored). Both
+     are registered in the model store (D-024) with slugs ending `-plain`
+     and `-aug`, and their manifests carry the recipe reference through
+     the run record. The two recipes are registered when LOT-002 is.
+- **Why:** the owner wants to know what augmentation buys at equal cost,
+  from the first model on, and to be able to tell later which model saw
+  what.
+- **Cost, stated plainly:** exploratory, LOT-001, laptop, one core while
+  another job held eight, median of 5 runs of 50 batches of 4,096,
+  2026-12-29, no run record: reading gave 3.28 M positions/s plain, 2.74 M
+  with mirror on half, 2.16 M with both methods on half — 16% and 34%
+  slower. That time is loader CPU, outside training FLOPs; whether it
+  limits training is not known until a model exists. Two methods change at
+  once, so the pair cannot say which of them helped. For a model whose
+  input is written from the side to move's view, `color-swap` changes
+  nothing and the arm reduces to mirroring. One seed per arm cannot
+  separate the effect from seed variance (METHODOLOGY section 5): the
+  comparison needs its own pre-registered plan and, budget allowing, three
+  seeds per arm. No model, training loop or plan exists yet, so no model
+  has been produced.
+- **Not built:** treating a position and its images as one for
+  de-duplication and leakage (D-028); filters and staged training in a
+  recipe; position lots in a recipe.
+- **Consistency:** INV-4, "a better training recipe" row of COMPUTE.md
+  section 2: architecture, dataset, training FLOPs and inference tier are
+  equal across the pair; the lot is the same, the recipe differs by the
+  declared factor only. INV-6 and D-012: the recipe reference is the data
+  factor. D-028: lots stay original; its list of names becomes a list of
+  names with shares, in recipes only, and `data/README.md` is updated.
+  INV-5 in spirit: the transforms are tested against positions built from
+  rewritten FEN text under the rules engine. INV-3: the comparison is not
+  yet an experiment; it gets a `plan.md` before either model is trained.
+  Q-003 stays open in general; the owner chose LOT-002 for this pair. No
+  registered result exists. No conflict.
+
+## D-030 — The board from the side to move's view; the augmented arm is the mirror alone
+
+- **Date:** 2026-12-29 · **By:** owner (chose in chat between this and an
+  absolute board with a side-to-move flag, told what it does to D-029).
+  Answers one part of Q-012.
+- **Decision:**
+  1. The board transformer's input is written from the side to move's
+     view. When Black is to move, the position, the move targets and the
+     value target go through the `color-swap` transform of
+     `thunderbolt.data.augment` (colours swapped, board turned half a
+     circle), so the mover's pieces always sit on the same side and carry
+     the same codes. The value output is the result for the side to move.
+     A move chosen by the model is mapped back before it is played.
+  2. Narrows D-029, item 4: the augmented arm of the baseline pair is
+     `mirror-lr` at share 0.5 and nothing else. Its config is now
+     `REC-002-pikafish-main-mirror-half`; the earlier config, with
+     `color-swap` at 0.5, was never registered and is replaced.
+- **Why:** a position and its colour-swapped image are the same position
+  to the player; written this way the model cannot treat them
+  differently and does not spend capacity or data learning that they are
+  equal. The Lc0 networks do the same (Monroe et al. 2024, read
+  2026-12-29). With one method in the arm, the pair can attribute its
+  difference to that method — a cost D-029 had named.
+- **Rejected:** an absolute board with a side-to-move flag, which keeps
+  D-029 as written and leaves the symmetry to be learned.
+- **Cost, stated plainly:** what colour-swap augmentation is worth is no
+  longer measured for this family; the symmetry is built in instead,
+  and whether building it in beats learning it is `UNVERIFIED` here. The
+  transform runs on about half of all samples in both arms and at
+  inference, where D-029 measured it as loader time on the samples it
+  touched. A bug in it would be invisible to both arms alike, so it needs
+  its own test: a position and its image must give identical inputs, and
+  mirrored outputs.
+- **Consistency:** D-022: applies to the board transformer; the other two
+  families choose their own view. D-028 and D-029: lots stay original,
+  augmentation stays a recipe's share, the two arms still read the same
+  positions and differ in one declared factor (INV-4). INV-10: the
+  transform is the one already in `augment`, not a second copy. No
+  recipe or result is registered, so nothing loses comparability. The
+  rest of Q-012 stays open. No conflict.
+
+## D-031 — The baseline's value learns the game's result
+
+- **Date:** 2026-12-29 · **By:** owner (chose in chat among the game's
+  result, the teacher's score, and both). Answers one part of Q-012.
+- **Decision:** the control's value head gives three logits, win, draw
+  and loss for the side to move (D-030), trained by cross-entropy on the
+  result of the game the position came from. The teacher's score
+  (`ply.cand_value` in LOT-002) is not a target in the control: using it,
+  alone or beside the result, is an arm to be measured against the
+  control.
+- **Why:** the control is the simplest thing that can be right, and
+  every lot of games carries a result while only engine lots carry a
+  score. Keeping the score out is what lets its worth be measured.
+- **Rejected:** the teacher's score as the control's target (the agent
+  expects it to be stronger, see below); both targets in the control
+  (their effects could not be told apart).
+- **Prediction (INV-12), `UNVERIFIED`:** the agent expects the arm
+  trained on the teacher's score to beat this control at equal training
+  FLOPs, in value error on the validation split and in Elo: one game's
+  result is a noisy label for each of its positions, and LOT-002 holds
+  30,000 games. If so, the control is knowingly the weaker of the two.
+- **Cost, stated plainly:** a weaker value head than the data allows,
+  which matters most once a search reads it. Results from this lot are
+  also those of our rules engine, where perpetual chase is scored as a
+  draw (D-020), and games of 300 plies are adjudicated drawn: the label
+  carries those conventions.
+- **Consistency:** D-022, D-029, D-030: no conflict; both arms of the
+  baseline pair share this target. INV-4: the arm that adds the score
+  uses more of the teacher's knowledge, which the budget card records as
+  prior knowledge; it is the same lot. The policy target, the size and
+  the block stay open in Q-012. No registered result exists. No conflict.
+
+## D-032 — The baseline is 6 layers of width 128
+
+- **Date:** 2026-12-29 · **By:** owner (chose in chat among three sizes
+  and measuring first). Answers one part of Q-012.
+- **Decision:** the control board transformer has 6 encoder layers of
+  width 128 over the 90 tokens. Depth and width are arms, compared at
+  equal FLOPs per evaluation.
+- **Why:** the control is trained many times: twice for the pair
+  (D-029), per seed, and again as the reference of every later arm,
+  whose learning rate is retuned. What limits us is the number of runs,
+  not the strength of one model, so the cheapest size that can still
+  learn the game is the useful one.
+- **Estimates, on paper, `UNVERIFIED`:** with 4 heads and a feed-forward
+  layer of twice the width — both part of the block, still open in
+  Q-012 — about 8·d² weights per layer, 0.8 M parameters in all, and
+  0.14 GFLOP per evaluation by `2 × parameters × tokens`
+  ([COMPUTE.md](COMPUTE.md) section 7). The FLOP counter replaces these
+  when it exists (INV-5).
+- **Rejected:** width 192 (about 1.8 M parameters, twice the cost per
+  run); 8 layers of width 256 (about 4.2 M, five times the cost, near
+  the smallest Lc0 ablation model); trying all three at toy scale first
+  (the agent's fourth option).
+- **Cost, stated plainly:** that a model this small learns xiangqi well
+  enough for arms to differ measurably is `UNVERIFIED`. If every arm
+  plays near the random mover, or the differences drown in seed
+  variance, the size was wrong and this entry is superseded; results
+  measured at the old size then stay valid only against each other. Four
+  heads may be too few for seven kinds of piece (MODEL_DESIGN.md
+  section 3).
+- **Revisit if:** the overfit test or the first pair shows the model
+  cannot fit the data, or when Q-002 fixes a tier this size does not fit.
+- **Consistency:** D-022, D-029, D-030, D-031: no conflict. Q-002: no
+  numeric tier exists; this size is not a tier and does not set one.
+  INV-9: free on the laptop. No registered result exists. No conflict.
+
+## D-033 — Training curves and scaling surveys
+
+- **Date:** 2026-12-29 · **By:** owner (asked in chat for checkpoint
+  snapshots, the node sweep, the loss history and what else shows whether a
+  model can still improve); details by agent, after Kaplan et al. 2020
+  (arXiv:2001.08361) and Jones 2021 (arXiv:2104.03113).
+- **Decision:** [METHODOLOGY.md](METHODOLOGY.md) section 9.
+- **Why:** whether to spend more on training, data, size or search is the
+  question of INV-1, and a final loss value does not answer it.
+- **Rejected:** full scaling-law sweeps as in the papers (beyond the
+  budget); judging saturation from the training loss alone.
+- **Consistency:** builds on MONITORING_PLAN section 6 (log-spaced
+  milestones), which keeps its probe set and checkpoints; no metric is
+  defined twice. INV-3 and INV-12: the fit is declared before the point it
+  predicts. INV-4: sweep points are a curve, not a design claim. INV-8:
+  stopping is read on validation, never on evaluation assets. Nothing is
+  built yet: no training loop exists. No conflict.
+
+## D-034 — The baseline's block is a plain pre-LN encoder
+
+- **Date:** 2026-12-29 · **By:** owner (chose in chat among this, the Lc0
+  recipe scaled down, and this with a relative position bias). Answers
+  one part of Q-012.
+- **Decision:** each of the control's 6 layers (D-032) is: layer norm,
+  self-attention with 4 heads of depth 32, residual; layer norm, a
+  feed-forward layer of width 256 with GELU, residual. A final layer
+  norm precedes the output heads. Position enters once, as a learned
+  embedding per board point added to the token embedding. Post-LN with
+  DeepNorm, Mish, relative and generated attention biases, other
+  feed-forward ratios and head counts are arms, one factor each.
+- **Why:** the Lc0 recipe was tuned at a scale we cannot reach
+  ([MODEL_DESIGN.md](MODEL_DESIGN.md) section 3). Whether its parts help
+  at ours is what the lab is to measure, and a control that already
+  holds them cannot measure it. Pre-LN is the arrangement least in need
+  of warmup and careful initialization (Xiong et al. 2020, abstract,
+  read 2026-12-29), which suits a control that is rerun often.
+- **Rejected:** the Lc0 recipe scaled down, with ablation by removal (a
+  stronger start, but several untested parts at once in the control);
+  plain with a relative bias (the technique the sources credit most
+  would then never be measured here).
+- **Prediction (INV-12), `UNVERIFIED`:** the agent expects the
+  position-encoding arm to gain more than any other single block change,
+  as the sources report; and expects this control to be weaker than the
+  Lc0 recipe at equal FLOPs.
+- **Cost, stated plainly:** a control known in advance to be weaker than
+  the best published design: Chessformer reports +40 Elo for a relative
+  bias over absolute positions at 3.7 M parameters (`UNVERIFIED`, from a
+  summary of its table 5). Reaching the published design takes several
+  arms, each a run with its own tuning.
+- **Consistency:** D-030: positions are those of the board as seen by
+  the side to move, so one embedding table serves both colours. D-032:
+  4 heads and feed-forward 2× are the values its estimate assumed.
+  INV-10: arms are config values of one block, not copies of it. No
+  registered result exists. No conflict.
+
+## D-035 — The baseline's policy learns the move played
+
+- **Date:** 2026-12-29 · **By:** owner (chose in chat among this, a
+  distribution over the teacher's candidates, and measuring the lot
+  first). Answers one part of Q-012.
+- **Decision:** the control's policy is trained by cross-entropy on the
+  move stored in the game: in LOT-002, the engine's final choice. The
+  candidate columns (`ply.cand_move`, `ply.cand_value`) are not a target
+  in the control: a soft target built from them is an arm.
+- **Why:** every lot of games has a move per ply; only a lot generated
+  with several candidate lines has more. A soft target also needs a
+  temperature to turn scores into probabilities, one more value to tune
+  in the control. Same reasoning as D-031.
+- **Rejected:** the soft target in the control; looking at how far the
+  four candidates' scores spread in LOT-002 before choosing (the agent's
+  third option — still worth doing before the arm is planned).
+- **Prediction (INV-12), `UNVERIFIED`:** the agent expects the
+  soft-target arm to improve policy loss on validation at equal training
+  FLOPs, by less than the teacher's score improves the value (D-031).
+- **Cost, stated plainly:** a position with two moves of equal worth
+  teaches the model that one is right and the other wrong. Top-1
+  accuracy against the move played therefore has a ceiling below 100%
+  that is not known for this lot.
+- **Consistency:** D-030: the move target goes through the same
+  transform as the board. D-031: both heads of the control learn from
+  what every game lot carries. INV-4: an arm using the candidates uses
+  more of the teacher's knowledge from the same lot. The form of the
+  policy output and the weights of the two losses stay open in Q-012.
+  No registered result exists. No conflict.
+
+## D-036 — The baseline's outputs and loss weights; Q-012 is closed
+
+- **Date:** 2026-12-29 · **By:** owner (confirmed in chat the policy
+  output and the weights, and asked for Q-012 to be closed); items 3 and
+  4 are the agent's proposal, carried in the same answer and not
+  discussed one by one. Answers the rest of Q-012.
+- **Decision:**
+  1. **Policy output.** After the final layer norm, two linear layers
+     give every token a "from" vector and a "to" vector of width 128.
+     The logit of a move is their dot product divided by `sqrt(128)`: a
+     90 × 90 table. The softmax, in training and in play, runs over the
+     legal moves only. The probability the unmasked table puts on legal
+     moves is logged apart, since masking makes that metric of
+     [MONITORING.md](MONITORING.md) section 3 trivially 1.
+  2. **Loss.** Policy cross-entropy (D-035) plus value cross-entropy
+     (D-031), each with weight 1.
+  3. **Value output.** The mean of the 90 tokens after the final layer
+     norm, one linear layer, three logits.
+  4. **Input.** One token per board point holding its piece, or empty:
+     15 codes. No past positions, no capture clock, no repetition count.
+  Other ratios of the two losses, a fixed table of moves as policy
+  output, other pooling, counters and past positions are arms.
+- **Why:** the from–to form costs two small layers and follows the
+  shape of a move; a fixed table of moves needs a wide output layer and
+  treats two moves from one point as unrelated. Weights of 1 are the
+  default with nothing to justify, as in the Lc0 networks for their two
+  main losses (Monroe et al. 2024, read 2026-12-29). Items 3 and 4 are
+  the least that works.
+- **Rejected:** a linear layer onto a fixed table of moves; unequal loss
+  weights in the control.
+- **Cost, stated plainly:** the model cannot see that a position has
+  occurred before or how long since a capture, so it cannot avoid or
+  seek a draw by repetition and will misjudge positions where that
+  decides the result. With D-020's rules this matters more in xiangqi
+  than the sources' 1.4 points for history in chess suggest
+  (`UNVERIFIED`). A masked softmax learns nothing about legality on its
+  own; the separate metric is what shows whether it did.
+- **Consistency:** D-030, D-031, D-032, D-034, D-035: together with this
+  entry they are the control's whole specification; none is changed.
+  D-023: a lot of stand-alone positions has no history, and this input
+  needs none, so both lot schemas can feed it. D-029: both arms of the
+  pair share all of it. INV-3: no model is built or trained before the
+  pair's `plan.md`. No registered result exists. No conflict.
+
+## D-037 — Models are versioned folders with their own code
+
+- **Date:** 2026-12-29 · **By:** owner (changed their mind in chat: one
+  shared interface kept outside the models; the code that builds a model
+  kept in `models/`, in a folder that is its version, numbered
+  semantically, with metadata and a README on the architecture, the
+  reasons, the model it is based on and what the change is expected to
+  do; "identifying a model's code by commit does not work well"). The
+  owner chose frozen own code per version over shared blocks and over
+  config only, and chose to keep `MDL-nnn` for weights; design by agent.
+  Narrows D-024.
+- **Decision:**
+  1. **A model version** is the folder `models/<name>/<MAJOR.MINOR.PATCH>/`
+     with `model.py` (the code that builds the network; it imports the
+     shared interface and the framework, never another version),
+     `metadata.yaml` (what it is, its base, its hyperparameters, what is
+     expected of it) and `README.md` (architecture, reasons, costs).
+     Contract: [models/README.md](../models/README.md).
+  2. **Version numbers.** MAJOR: what goes in or comes out changes, so
+     neither weights nor players of the earlier version fit. MINOR: the
+     network changes and must be retrained; inputs and outputs do not.
+     PATCH: the earlier weights load and give the same outputs, shown by
+     a test. An ablation arm that changes the network is a new version
+     whose `base` is the control; an arm that changes only training
+     (data, loss target, optimizer) is not a version, and lives in the
+     experiment's config.
+  3. **Frozen by its first weights.** Narrows D-024: a model is
+     registered with the version it is weights of. The manifest records
+     `model: <name>/<version>` and the hash of that version's code;
+     loading refuses weights whose version's code no longer has that
+     hash. A version without registered weights may still be edited. The
+     code that built a model is thus named by a path at any commit, no
+     longer by the commit of the run.
+  4. **One interface.** What every version must provide — build from
+     hyperparameters, encode positions, give policy and value in agreed
+     shapes — is defined once in `src/thunderbolt/`, with the loader that
+     imports a version by name and one arena adapter per `<name>`.
+  5. **INV-10 gains an exception**, by the owner: a model version's
+     definition is a record, not a variant, and carries its own code.
+- **Why:** a model named by a commit cannot be loaded beside another
+  without two checkouts, cannot be read without `git show`, and breaks
+  silently when shared code is refactored. A folder per version is
+  loadable, readable and diffable at any commit, and the README puts the
+  prediction beside the design, where INV-12 wants it.
+- **Rejected:** versions as config and README only, code shared in the
+  package (keeps INV-10 whole, and keeps the problem); own code that
+  imports shared blocks (less repetition, but an edit to a block changes
+  old versions unseen); naming weights by version in place of `MDL-nnn`
+  (one version is trained many times: seeds, recipes).
+- **Cost, stated plainly:** code is repeated between versions, and a bug
+  found in one stays in every frozen version that copied it: fixing it
+  is a new PATCH or MINOR, and results from the old version keep the
+  bug. The interface becomes hard to change, since frozen versions are
+  written against it. Code under `models/` sits outside the package:
+  the loader must import it by path, and the test selection of D-026
+  treats `models/` as documents until that is changed.
+- **Not built:** the interface, the loader and any `model.py` — they
+  arrive with PyTorch (D-015) and the first model. Built now: the
+  layout, its integrity tests, the first version's metadata and README
+  (`board-transformer/1.0.0`, the control of D-030 to D-036), and the
+  registration and loading rules of item 3.
+- **Consistency:** INV-10 is reworded first, by the owner's choice,
+  before anything below it (process step 4). D-024: IDs, the store,
+  immutability and lineage stand; `family` in a manifest becomes the
+  version's name, and the commit in the run record stays as provenance
+  of the training code. D-025: one adapter per name, as before per
+  family. D-022: three families, each one or more names. D-012 and
+  INV-6: the model version joins the factor list through the manifest.
+  INV-12: `metadata.yaml` carries the expectation against the base.
+  D-026: noted above. No model is registered, so nothing loses
+  comparability. No conflict remains.
+
+## D-038 — A light server for the dashboard; one folder per published run
+
+- **Date:** 2026-12-29 · **By:** owner (asked in chat for the experiment's
+  information in one folder that merges between machines, and for a view of
+  it on a light server, with the architecture drawn, figures and charts);
+  design by agent. Narrows D-006.
+- **Decision:**
+  1. `scripts/dashboard.py` serves a read-only page: the version's
+     architecture, its cost per block and that of other shapes, the board as
+     the network reads it, the experiment's predictions and pre-flight, and
+     run curves, headline numbers and factors. Everything is read from the
+     checkout when asked for. It listens on the laptop alone unless
+     `--host` is given, and has no login.
+     A person can also play there against any arena player: a registered
+     model, Pikafish, the untrained control or the random mover, with
+     colour, difficulty and nodes per move to choose. Difficulty is a
+     policy temperature or a centipawn margin, set by hand and not
+     measured in Elo. These games are not recorded.
+  2. Charts are drawn by the page itself. `matplotlib` stays the choice
+     for figures in reports.
+  3. A finished run is published to `experiments/EXP-nnn-*/results/<run_id>/`
+     by `scripts/publish_run.py`. Run IDs differ between machines, so two
+     clones never write the same file and git merges them without a
+     conflict. A published record is never changed (INV-7). A match is
+     published with all its games; the page lists results by player, so a
+     model's record is a view of its matches and not a second copy.
+- **Why:** curves to hover over, runs to pick and shapes to try need a page
+  that answers; a static file would have to be rebuilt for each question.
+- **Rejected:** a tracker with its own store (D-006's reasons stand);
+  a folder shared by all runs with one index file (every merge would
+  conflict in the index).
+- **Cost, stated plainly:** the page has to be served to be read. The panels
+  for money and calibration of MONITORING.md section 7, and strength against
+  compute, are not built: there is nothing to show in them. A match without
+  an experiment stays in `runs/` on its machine. Two machines can still both take
+  the number `MDL-001`; weights are registered on one machine, after the
+  merge.
+- **Consistency:** files stay the source of truth and the server writes
+  nothing (INV-12, D-006). It adds `markdown`, a small package; PyTorch
+  arrived with the first `model.py`, as D-037 says, ahead of step M4
+  (D-015). INV-3: nothing was trained. No conflict remains.
+
+## D-039 — INV-14: a failing test is explained, not edited
+
+- **Date:** 2026-12-29 · **By:** owner (asked in chat for the invariant,
+  on seeing the agent change tests of its own that had failed); worded by
+  agent.
+- **Decision:** INV-14 is added to [INVARIANTS.md](INVARIANTS.md).
+- **Why:** a test changed by whoever wrote the code, at the moment it
+  fails, no longer checks that code. Even when the test is what is wrong,
+  only an explanation lets the owner see that.
+- **Rejected:** leaving it to the agent to judge which failures are the
+  test's own fault: that judgement is what needs a second reader.
+- **Cost, stated plainly:** work stops at every failure until the owner
+  answers, a missing import included.
+- **Consistency:** strengthens INV-5 (instruments are validated before
+  use); INV-2: the explanation cites the failure. D-014: an agent still
+  commits on its own when tests pass, but not after changing a failing
+  test without approval. No conflict.

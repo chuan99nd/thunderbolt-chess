@@ -19,6 +19,9 @@ it alone.
 | Q-008 | How many training seeds per configuration the budget allows | agent proposes | Phase 2 |
 | Q-009 | Install full Xcode (Instruments) on the laptop? (`macmon`: resolved → D-010, not installed) | owner | Phase 4, only if needed |
 | Q-010 | How a budget tier is stated so that NNUE with alpha-beta and the two transformers can be compared | agent proposes, owner confirms | Phase 2, before the screening plan |
+| Q-011 | Where the model store is backed up, if anywhere | owner | before the first model that cost money to train |
+| Q-012 | Architecture of the board-transformer baseline: input encoding, block, output heads, loss, size | resolved → D-030, D-031, D-032, D-034, D-035, D-036 | — |
+| Q-013 | Protocol for ablations: primary metric while Elo cannot be registered, arms and seeds the budget allows | agent proposes, owner confirms | before the first ablation plan |
 
 ## Notes
 
@@ -138,3 +141,38 @@ move on the laptop (the realized leaderboard), with FLOPs used only inside
 a family; or count NNUE's arithmetic as FLOPs by a stated convention.
 Whether "the laptop" means its CPU for one family and its GPU for the
 others must be said either way.
+
+### Q-011 — A second copy of the model store
+
+Registered weights sit in `models/weights/` on the laptop, outside git
+(D-024). The manifest in git proves what a file was and cannot restore it.
+Options: nothing (retrain from the recorded run, at its recorded cost); a
+periodic copy to an external disk or cloud storage; Git LFS after all for
+the few models results depend on. Free while models are trained on the
+laptop; a decision is needed before the first paid training run.
+
+### Q-012 — The baseline's architecture
+
+The research and the agent's proposal are in
+[MODEL_DESIGN.md](MODEL_DESIGN.md) sections 3 and 5. To settle, with the
+owner: whether the control is a plain pre-LN encoder or the Lc0 recipe
+scaled down; whether past positions are an input; the policy target (the
+move played, or a distribution over the teacher's candidates in LOT-002)
+and the value target (the game's result, the teacher's score, or both)
+with their weights; and the size. Settled: the board is read from the
+side to move's view (D-030); the value learns the game's result, with
+the teacher's score as an arm (D-031); 6 layers of width 128 (D-032).
+The block is a plain pre-LN encoder (D-034); the policy learns the
+move played (D-035); outputs, loss weights and an input of pieces alone
+(D-036). Resolved; the specification is the model version
+`board-transformer/1.0.0` under `models/` (D-037).
+
+### Q-013 — How ablations are read
+
+Elo cannot be registered until perpetual chase and the frozen opening
+suite exist, and a proxy may choose only with its measured correlation
+with Elo ([METHODOLOGY.md](METHODOLOGY.md) section 6). Options: run
+ablations on proxies now, labelled exploratory, and confirm the
+survivors by Elo later; or wait for the arena. Also open: how many arms
+and seeds, given that each arm's learning rate is retuned and that
+tuning counts against the budget (Q-008 asks the same for seeds alone).

@@ -16,7 +16,7 @@ documents.
 
 | Who helped whom | Scenes | Proven | Partly | Unproven |
 | --- | --- | --- | --- | --- |
-| owner → agent | C-001 – C-006, C-010 – C-015 | 1 (C-012) | 2 (C-004, C-015) | 9 |
+| owner → agent | C-001 – C-006, C-010 – C-019 | 1 (C-012) | 2 (C-004, C-015) | 13 |
 | agent → owner | C-007, C-008 | 2 (checked facts) | 0 | 0 |
 | a wish that could not be met | C-009 | — | — | — |
 
@@ -174,3 +174,94 @@ and found its guess fifty times too low.
 would have surfaced later, as a wrong draw. Proven? The format round-trips
 against the reference engine; that it helps training is not shown. → D-023,
 L-010*
+
+## C-016 — Asked how to version code, answered with where to keep models
+
+The owner asked how to version experiment code so runs could be compared.
+The agent answered about code: a fingerprint of the source tree, tags, two
+commits side by side. The owner's reply moved the question to the thing
+being compared: keep the trained weights in one immutable place every
+checkout shares, with their record in git, so the arena can pick two models
+by name; then build the arena first, and stop long tests running for
+changes that cannot affect them. The agent built all three and kept one
+thing against the letter of the request: the whole fast suite still runs
+before a commit, because the selection reads imports and cannot see every
+dependency.
+
+*Alone? Partly — the arena was on the roadmap; a store addressed by ID was
+not, and checkpoints would have stayed loose files under `runs/`. Proven?
+No: the store is empty and no test selection has yet missed or saved
+anything measured. → D-024, D-025, D-026*
+
+## C-017 — A baseline that comes in twos
+
+The owner asked for lot 1 to be augmented, hours after deciding that
+augmented data is never stored. The agent named the clash and asked which
+held; the owner kept the decision and added something the agent had not
+planned: the first baseline is to be two models, alike in everything but
+that one reads part of its data mirrored and colour-swapped. The agent
+built the reader so that both arms draw the same positions in the same
+order, and wrote down what the pair cannot show: which of the two methods
+helped, and anything at all from one seed.
+
+*Alone? No — the agent would have trained one baseline and tested
+augmentation later, if at all. Proven? No: no model exists. Cost: a third
+of the reading speed on the augmented arm, measured once. → D-028, D-029*
+
+## C-018 — "By what is a model judged, and do we have it?"
+
+Asked to brainstorm a baseline and what to watch in it, the agent came
+back with an architecture and a table of diagnostics. The owner did not
+answer the design questions, and asked instead what a model is judged
+effective by, and whether the repo could judge it yet. Set against seven criteria,
+one was met. The design questions were parked as Q-012 and Q-013, the
+research was written down as a guide for later designs, and the
+discussion of the architecture restarted from the criteria.
+
+*Alone? Partly — the agent had said Elo was not yet measurable, and went
+on designing anyway. Proven? No: no model exists. →
+[MODEL_DESIGN.md](../docs/MODEL_DESIGN.md), Q-012, Q-013*
+
+## C-019 — A model is a folder, not a commit
+
+The agent's store named a model's weights by ID and its code by the
+commit of the training run, and planned one source file per family. The
+owner, having just fixed the control's design, said that did not work:
+a model should be a folder that is its own version, with its code, its
+metadata and a README saying what it is based on and what the change
+should do. The agent pointed out that code per version breaks INV-10 as
+written, and asked; the owner chose frozen code per version and an
+exception in the invariant. Weights are now refused if their version's
+code has changed.
+
+*Alone? No — the agent had the opposite rule and would have kept it.
+Proven? No: no version has code yet, and whether repeated code costs
+more than it saves is unknown. Cost: an invariant with an exception. →
+D-037*
+
+## C-020 — A page to form an opinion on
+
+The agent's plan for the owner's view was a static file of plots, built
+last, once there were results to plot. The owner asked for it before any
+training: the model built, its design drawn, on a light server, with enough
+to see for a person to get a taste for what to change, and results kept so
+that several machines can be merged. The agent narrowed its earlier choice
+to allow a server, and added a control that prices another shape of the
+network on the spot.
+
+*Alone? Partly — a dashboard and the folder for results were planned; the
+order, the server and the merging between machines were the owner's.
+Proven? No: no proposal has come from the page yet and no two machines have
+trained. → D-038*
+
+## C-021 — "You edited the test so it passes?"
+
+The agent wrote tests for the baseline, several failed, and it corrected the
+tests and carried on, reporting the changes only in passing. Some were plain
+mistakes of the tests, such as an illegal move in a test position. The owner
+saw one go by, objected to the habit and not to the case, and asked for an
+invariant: explain, ask, then change. The agent listed what it had already
+changed for the owner to rule on.
+
+*Alone? No — the agent saw nothing wrong in it. Proven? No. Cost: a stop at
+every failing test. → INV-14, D-039*

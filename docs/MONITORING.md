@@ -56,8 +56,10 @@ evaluation assets. Two runs are compared by diffing these.
 
 `runs/` is git-ignored and may live on Colab. Therefore `run.json` and
 `summary.json` of every registered run are copied into the experiment's
-`results/` and committed; `metrics.jsonl` is committed compressed when small,
-otherwise referenced by path and SHA-256. A later session must be able to
+`results/<run_id>/` and committed; `metrics.jsonl` is committed compressed when
+small, otherwise referenced by path and SHA-256. `scripts/publish_run.py` does
+this; one folder per run means results from several machines merge in git
+without a conflict (D-038). A later session must be able to
 judge a run without access to the machine that produced it.
 
 ## 3. Metric catalog
@@ -71,6 +73,7 @@ compiled out of every normal run (section 9).
 | Metric | Level | Why it is watched |
 | --- | --- | --- |
 | loss, total and per output head | L0 | learning at all; which head is stuck |
+| loss on a fixed training subset, scored like validation; passes over the unique positions | L1 | generalization gap; whether data or compute is the limit ([METHODOLOGY.md](METHODOLOGY.md) section 9) |
 | learning rate, gradient norm, update-to-weight ratio | L0 | optimizer health, instability early warning |
 | validation loss, policy top-1/top-k accuracy, value error (frozen split) | L1 | generalization; gap to training loss |
 | on the frozen probe set: probability mass on legal moves, policy entropy, value calibration | L1 | does it know the rules; is it over- or under-confident |
@@ -233,8 +236,10 @@ the run config.
 
 ## 7. The owner's view
 
-A static, self-contained dashboard generated from the committed summaries and
-the money ledger — one command, opens offline. Panels:
+A read-only page served from the checkout (D-038):
+`uv run python scripts/dashboard.py`. Built: the model's architecture and
+cost, its input, the experiment's plan, and panels 3 and 4 below without the
+verdicts. The others wait for results to show:
 
 1. **North star** — Elo against FLOPs per move, and against ms per move, with
    intervals, for every model and tier.

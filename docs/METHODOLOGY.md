@@ -13,7 +13,8 @@ replaced by measurements in Phase 1.
 1. **Question.** State what decision the result will inform. No decision, no
    experiment.
 2. **Plan.** Copy `experiments/_template/` and fill in `plan.md` (INV-3).
-   Commit it before any result exists.
+   Commit it before any result exists. A plan that trains a model says how
+   it keeps the loss history and snapshots of section 9.
 3. **Smoke.** Run the whole pipeline at toy scale on the laptop (INV-9).
 4. **Run.** Execute exactly the plan. Record provenance (INV-6).
 5. **Analyse.** Apply the analysis the plan specified. Anything else is
@@ -174,3 +175,72 @@ recorded and the rule for judging a change are in
 - State limitations and what would change the conclusion.
 - Write the conclusion as: claim → evidence → uncertainty → decision it
   supports.
+
+## 9. Training curves and scaling surveys
+
+Answers one question: **would this model get better if it trained longer,
+had more data, were larger, or searched more?** A survey is exploratory
+(D-033); what it suggests is confirmed by its own plan.
+
+### Loss history: every training run keeps it
+
+The metrics are those of [MONITORING.md](MONITORING.md) section 3. For the
+curve to be readable:
+
+- log against **samples seen and training FLOPs**, not only steps, so that
+  runs with other batch sizes or models can be laid over each other;
+- evaluate at regular intervals and at every checkpoint of the schedule
+  below, per output head, on the frozen validation split **and** on a fixed
+  subset of the training data, scored the same way. Their difference is the
+  generalization gap;
+- record the learning rate beside each point, and the number of passes over
+  the unique positions;
+- keep the whole history in `metrics.jsonl`, not only the final value.
+
+The probe set and `data/eval/` are not used to decide whether to train
+longer: that would be tuning on evaluation assets (INV-8).
+
+### Checkpoint snapshots
+
+Keep checkpoints at exponentially spaced points of one run (1/16, 1/8, 1/4,
+1/2 and all of it), with optimizer state so that training can resume. Play
+each against the same anchors: one training run gives a curve of Elo
+against training compute, and only the matches cost extra.
+
+**Caveat.** Under a decaying learning rate a snapshot is not what a run
+planned for that much compute would have produced. A survey either uses a
+constant rate after warmup, or says that its snapshots are mid-schedule.
+
+### Search sweep
+
+Play the same weights at 1, 4, 16 and 64 evaluations per move, for players
+that have a search. Set against the snapshots, this shows whether compute
+buys more in training or at play time. Each point is its own inference
+tier: points are read as a curve, not as equal-budget claims (INV-4).
+
+### Reading saturation
+
+Saturation is stated as a number: the fall in validation loss over the last
+doubling of samples, beside the spread between seeds (n = 1 is said).
+
+| What the curves show | Likely limit | What would test it |
+| --- | --- | --- |
+| train and validation both still falling at an undecayed rate | training compute | train longer |
+| train falling, validation flat or rising | data | more unique positions, augmentation |
+| train and validation flat and close together | model size, or noise in the labels | a larger model on the same data |
+| flat only as the learning rate reaches zero | nothing shown | resume from a checkpoint at a higher rate |
+| loss falling, Elo flat | the loss has stopped predicting strength | more matches; another target |
+| Elo flat against an anchor it always beats or always loses to | the anchor | a closer anchor |
+
+These are diagnoses to test, not conclusions. A loss has a floor that no
+model passes: a game's result is not determined by the position, and the
+teacher's move is one of several good ones. How high that floor is here is
+`UNVERIFIED`.
+
+### Extrapolating
+
+To claim that more compute would help, write the functional form in the
+plan, fit it on the smaller points, predict the next doubling, then run it
+(INV-12). For loss, `L(x) = L_floor + a * x^(-alpha)` is a first guess. Elo
+has a floor and a ceiling: fit a line in `log(compute)` over the middle
+part only. Use at least four points, shown on a log axis with intervals.

@@ -21,6 +21,9 @@ outside the project can read it.
 | [L-008](L-008-green-tests-are-not-consistent-docs.md) | Ten green tests, thirteen contradictions | verified once |
 | [L-009](L-009-size-the-reference-before-promising-to-match-it.md) | Size the reference before promising to match it | unresolved |
 | [L-010](L-010-a-guess-anchored-on-the-slow-path.md) | A guess anchored on the slow path was fifty times too low | measured once |
+| [L-011](L-011-provenance-read-at-the-end.md) | Provenance read at the end describes the end, not the run | caught once, fix pending |
+| [L-012](L-012-the-tree-moved-after-the-catch-up-read.md) | The tree had moved since the catch-up read | caught once, by luck |
+| [L-013](L-013-a-count-hides-a-gap.md) | "15 codes" and "codes up to 15" are not the same input | caught by a test |
 
 ## Writing a lesson
 

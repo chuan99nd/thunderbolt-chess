@@ -3,7 +3,7 @@
 How the contract in [MONITORING.md](MONITORING.md) will be built: the tool
 stack (D-006), the resource-efficiency model, the pre-flight gate that runs
 before long or costly runs, and the build order. **Step M1 is built**
-(`src/thunderbolt/monitor.py`); the rest is not. A later session continues
+(`src/thunderbolt/monitor.py`), and part of M7; the rest is not. A later session continues
 from section 7 in order; it does not re-open the choices unless a fact below turns out wrong.
 
 Facts are from primary documentation read on 2026-12-29 (section 8). Anything
@@ -21,7 +21,7 @@ not confirmed on our own machines is tagged `UNVERIFIED`.
 | Op-level profiling | `torch.profiler` | per-operator CPU and CUDA time, memory, Chrome-trace export |
 | GPU hardware counters | Nsight Compute (`ncu`), CUDA only, on demand | the only source of SM, cache and memory-bandwidth counters |
 | Rules-engine internals | the debug build of the C core: work counters and self-checks, off by default ([MONITORING.md](MONITORING.md) section 9) | compiled out of normal runs, so they cost nothing there; the counts say which work a speed-up removed |
-| Owner's dashboard | static HTML generated with `matplotlib` | one plotting library for dashboard and report figures; opens offline |
+| Owner's dashboard | a small local web server over the run files (D-038); `matplotlib` for report figures | curves and shapes can be explored; nothing is stored in it |
 | Live curves (optional) | TensorBoard, as a second sink of the same writer | mature, offline, built into Colab; copying a run folder is the import |
 
 The framework is PyTorch (D-015): one code base on CUDA and on the Apple
@@ -175,12 +175,14 @@ wall-clock hours. The gate's projection gives cost and duration per runtime:
   log-spaced training steps, so that strength-against-training-compute
   curves exist for every model.
 - **Checkpoints.** Keep the latest, the best on the probe set, and the
-  milestones; delete the rest. Each has a manifest line: step, path, size,
-  SHA-256, probe metrics. On Colab they are copied to persistent storage at
-  every save, since a runtime can vanish.
+  milestones; delete the rest. Those kept after the run are registered in
+  the model store (D-024, [models/README.md](../models/README.md)), whose
+  manifest holds step, size, SHA-256 and the run's record. On Colab working
+  checkpoints are copied to persistent storage at every save, since a
+  runtime can vanish.
 - **What reaches git.** `run.json`, `summary.json`, the gate output and
-  compressed metrics when small. Never checkpoints (INV-7 applies to the
-  manifest, which is committed).
+  compressed metrics when small, and model manifests. Never checkpoints
+  (INV-7 applies to the manifest, which is committed).
 
 ## 7. Build order
 
@@ -196,7 +198,7 @@ session, whenever that is, and is not part of the Phase 1 gate.
 | M4 | step-time split timer | synthetic delays recovered within tolerance |
 | M5 | ceiling microbenchmarks, on the laptop | repeat runs agree within the reported spread; values recorded in COMPUTE.md |
 | M6 | pre-flight gate script | a deliberately slow loader is classed input-bound; a tiny batch overhead-bound |
-| M7 | dashboard generator | builds every panel from fixture runs |
+| M7 (in part) | dashboard server: model, plan, runs and curves built; strength, budget, inference and calibration panels not | serves what the run files hold; every panel from fixture runs |
 | M8 | optional TensorBoard sink | same values in both sinks |
 | M9 | first Colab session: check `ncu`, `perf`, NVML; measure that runtime's ceilings | availability and ceilings recorded in COMPUTE.md, `UNVERIFIED` tags cleared |
 

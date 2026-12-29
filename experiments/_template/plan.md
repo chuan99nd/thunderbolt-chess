@@ -30,6 +30,8 @@ than B at tier T").
 - **Data:** recipe ID and hash, and the lots it draws on (data/README.md).
 - **Evaluation assets:** opening suite version and hash (INV-8).
 - **Seeds:** how many per arm, which ones.
+- **Curves (if training):** evaluation interval, checkpoint schedule, search
+  sweep, learning-rate shape (METHODOLOGY section 9).
 
 ## 4. Primary metric and analysis
 

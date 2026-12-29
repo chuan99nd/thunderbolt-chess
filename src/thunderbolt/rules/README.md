@@ -49,6 +49,12 @@ Every change re-runs the reference tests (INV-5): `uv run pytest`, then
 `uv run pytest -m slow`. A speed change also needs a baseline, a
 prediction and a measurement (INV-12).
 
+## Optimization ideas not yet tried
+
+For the series of D-021: occupancy-table sliders, piece lists, legality
+without make and unmake, compiler flags, a batch interface across the
+Python boundary.
+
 ## Known limitations
 
 - Perpetual chase is not implemented; such games are scored as draws

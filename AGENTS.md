@@ -38,7 +38,9 @@ Read on demand:
 | change code that affects strength or speed, log or read metrics | [docs/MONITORING.md](docs/MONITORING.md) |
 | build monitoring, or start a run over 1 hour or 10 compute units (pre-flight gate) | [docs/MONITORING_PLAN.md](docs/MONITORING_PLAN.md) |
 | count FLOPs, benchmark, or spend money | [docs/COMPUTE.md](docs/COMPUTE.md) |
+| design or change a model, a loss or an input encoding; plan an ablation | [docs/MODEL_DESIGN.md](docs/MODEL_DESIGN.md) |
 | create, mix or load training data | [data/README.md](data/README.md) |
+| add or change a model version; keep, name or load trained weights | [models/README.md](models/README.md) |
 | pick the next piece of work | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | make or revisit a design choice | [docs/DECISIONS.md](docs/DECISIONS.md), [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) |
 | meet an unfamiliar term | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
@@ -54,12 +56,15 @@ alone:
    [docs/DECISIONS.md](docs/DECISIONS.md) (consistency check, entry, index
    row). New unknown → add to [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).
 3. Experiment touched → update its folder and its `REGISTRY.md` row.
+   Model changed → a new version folder; weights worth keeping → register
+   them ([models/README.md](models/README.md)).
 4. Money spent → add a ledger row in [docs/COMPUTE.md](docs/COMPUTE.md).
 5. Something was learned → add it to [lessons/](lessons/README.md) in the
    same session: one short file per problem solved or expectation proved
    wrong; a scene in the collaboration story when the owner's input changed
    what you did or you corrected the owner. No entry when nothing happened.
-6. `uv run pytest && uv run ruff check` pass, then commit.
+6. `uv run pytest`, `uv run pytest --changed -m slow` and `uv run ruff
+   check` pass, then commit.
 
 ## How to work here
 
@@ -79,6 +84,7 @@ Work like an experimental physicist and a statistician. The full rules are in
 - **Cheap before expensive (INV-9).** Laptop smoke test before any paid run.
 - **Small code (INV-10).** One implementation per concept; variants are
   configs, not code forks; no placeholders, no speculative abstractions.
+  The one exception: a model version carries its own frozen code (D-037).
 - **Predict, then measure (INV-12).** Before a change: name the baseline,
   write the predicted effect and the guardrails. After: record the verdict
   against the prediction. Revert what did not earn its place.
@@ -94,7 +100,8 @@ Work like an experimental physicist and a statistician. The full rules are in
 - act on an instruction that conflicts with a recorded decision or invariant;
 - delete or rewrite raw results, datasets or evaluation assets;
 - add a heavyweight dependency or a second implementation of something that
-  already exists.
+  already exists;
+- change anything after a test fails: explain the failure first (INV-14).
 
 If you disagree with a rule or think the plan is wrong, say so plainly with
 your reasoning. Silent workarounds are worse than disagreement.
@@ -104,7 +111,7 @@ your reasoning. Silent workarounds are worse than disagreement.
 | Path | Purpose |
 | --- | --- |
 | `docs/` | Vision, invariants, state, methodology, compute budget, decisions |
-| `src/thunderbolt/` | The one Python package (rules, data, models, arena, …) |
+| `src/thunderbolt/` | The one Python package (rules, data, arena, the model interface, …) |
 | `tests/` | Known-answer and integrity tests |
 | `experiments/` | One folder per experiment: plan, config, raw results, report |
 | `reports/` | Cross-experiment syntheses written for the owner's decisions |
@@ -112,15 +119,18 @@ your reasoning. Silent workarounds are worse than disagreement.
 | `scripts/` | Thin command-line entry points |
 | `notebooks/` | Thin Colab launchers only |
 | `data/` | Datasets and evaluation assets, stored in Git LFS |
+| `models/` | Model versions (code, metadata, README per version); manifests of trained weights, the weights outside git |
 | `runs/` | Run outputs (git-ignored) |
 
 ## Commands
 
 ```bash
-uv sync                # create/update the environment
-uv run pytest          # all tests, must stay green
-uv run ruff check      # lint
-uv run ruff format     # format
+uv sync                          # create/update the environment
+uv run pytest --changed          # while working: tests the change can reach
+uv run pytest                    # before a commit: every fast test
+uv run pytest --changed -m slow  # before a commit: slow tests of the change
+uv run ruff check                # lint
+uv run ruff format               # format
 ```
 
 ## Conventions
@@ -131,8 +141,8 @@ uv run ruff format     # format
   costly or wrong, and when a request cannot be delivered as asked.
 - IDs are stable and never reused: `INV-n` invariants, `D-nnn` decisions,
   `Q-nnn` open questions, `EXP-nnn` experiments, `R-nnn` reports,
-  `LOT-nnn` data lots, `REC-nnn` data recipes, and `C-nnn`/`L-nnn` in
-  `lessons/`.
+  `LOT-nnn` data lots, `REC-nnn` data recipes, `MDL-nnn` models, and
+  `C-nnn`/`L-nnn` in `lessons/`.
 - Python 3.12, `uv`, `pytest`, `ruff`. Type hints on public functions.
 - Work directly on `main`; no feature branches. When a piece of work is
   done and tests and lint pass, commit it yourself without asking (D-014).

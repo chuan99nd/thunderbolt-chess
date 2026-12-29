@@ -8,5 +8,4 @@ opinion. Leave it empty until `report.md` exists.
 
 | ID | Title | Kind | Status | Hypothesis (one line) | Result (with uncertainty) | Cost (VND) |
 | --- | --- | --- | --- | --- | --- | --- |
-
-_No experiments yet._
+| EXP-001 | [The baseline pair](EXP-001-baseline-pair/plan.md): the control board transformer, plain and mirrored | confirmatory | planned | Mirroring half the samples adds at least 20 Elo at equal training FLOPs; two seeds of the control differ by less than 20 Elo | | |
