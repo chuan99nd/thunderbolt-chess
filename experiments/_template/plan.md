@@ -19,7 +19,10 @@ than B at tier T").
 
 - **Compared:** which models / settings; what is held constant.
 - **Budget tier:** inference and training budgets, identical across arms
-  (INV-4).
+  (INV-4). State which row of "what must be equal for which claim"
+  (docs/COMPUTE.md section 2) this comparison is.
+- **Budget card per arm:** the estimated column filled in now, from the
+  rules of thumb in docs/COMPUTE.md section 7; evaluation cost included.
 - **Controls:** baseline, anchors, A/A check if the instrument changed.
 - **Data:** dataset manifest ID and hash.
 - **Evaluation assets:** opening suite version and hash (INV-8).
@@ -33,26 +36,40 @@ than B at tier T").
 - **Sample size or stopping rule:** number of game pairs and why, or the
   sequential test with its error rates.
 
-## 5. Decision rule
+## 5. Baseline and predictions (INV-12)
+
+- **Baseline run:** ID and commit of what this is compared with.
+- **Reasoning:** why the change should have the predicted effect.
+
+| Metric | Role | Baseline | Predicted | Smallest effect that matters / margin |
+| --- | --- | --- | --- | --- |
+| | primary | | | |
+| | guardrail | | | |
+
+## 6. Decision rule
 
 "If … then we conclude/do …; if … then …; otherwise inconclusive." Written
 before the data exists.
 
-## 6. Cost
+## 7. Cost
 
 - **Laptop time:**
 - **Paid compute:** runtime type, estimated hours, estimated VND, remaining
   budget after this run.
+- **Deadline:** wall-clock hours from first start to last finish (D-007).
 
-## 7. Pre-flight checklist (INV-9)
+## 8. Pre-flight checklist (INV-9)
 
 - [ ] `uv run pytest` green at the commit to be run
 - [ ] model overfits a tiny batch
 - [ ] full pipeline ran end to end on the laptop at toy scale
 - [ ] instruments used here have passing validation tests (INV-5)
 - [ ] cost estimate above is filled in and within budget
+- [ ] long (over 1 hour) or paid run: pre-flight efficiency gate passed on
+      the target runtime, output committed in `results/`
+      (docs/MONITORING_PLAN.md section 4)
 
-## 8. Known risks and systematics
+## 9. Known risks and systematics
 
 Which items from METHODOLOGY section 4 could bias this experiment, and how
 each is controlled or measured.

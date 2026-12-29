@@ -35,10 +35,13 @@ Read on demand:
 | --- | --- |
 | question the goal or scope | [docs/VISION.md](docs/VISION.md) |
 | design, run or analyse an experiment | [docs/METHODOLOGY.md](docs/METHODOLOGY.md) |
+| change code that affects strength or speed, log or read metrics | [docs/MONITORING.md](docs/MONITORING.md) |
+| build monitoring, or start a long or paid run (pre-flight gate) | [docs/MONITORING_PLAN.md](docs/MONITORING_PLAN.md) |
 | count FLOPs, benchmark, or spend money | [docs/COMPUTE.md](docs/COMPUTE.md) |
 | pick the next piece of work | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | make or revisit a design choice | [docs/DECISIONS.md](docs/DECISIONS.md), [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) |
 | meet an unfamiliar term | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
+| plan a phase, or retry something that may have been tried | [lessons/](lessons/README.md) |
 
 ## Hand-off protocol (end of every session)
 
@@ -46,11 +49,16 @@ A session is not finished until a fresh agent could continue from the repo
 alone:
 
 1. Update [docs/STATE.md](docs/STATE.md): Now / Next / Blocked / Recently done.
-2. New design choice → append to [docs/DECISIONS.md](docs/DECISIONS.md).
-   New unknown → add to [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).
+2. New design choice → follow the process in
+   [docs/DECISIONS.md](docs/DECISIONS.md) (consistency check, entry, index
+   row). New unknown → add to [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).
 3. Experiment touched → update its folder and its `REGISTRY.md` row.
 4. Money spent → add a ledger row in [docs/COMPUTE.md](docs/COMPUTE.md).
-5. `uv run pytest && uv run ruff check` pass.
+5. Something was learned → add it to [lessons/](lessons/README.md) in the
+   same session: the owner's input changed what you did, you corrected the
+   owner's premise, an expectation proved wrong, or an idea failed. Follow
+   its honesty rules; no entry when nothing happened.
+6. `uv run pytest && uv run ruff check` pass.
 
 ## How to work here
 
@@ -68,12 +76,19 @@ Work like an experimental physicist and a statistician. The full rules are in
 - **Cheap before expensive (INV-9).** Laptop smoke test before any paid run.
 - **Small code (INV-10).** One implementation per concept; variants are
   configs, not code forks; no placeholders, no speculative abstractions.
+- **Predict, then measure (INV-12).** Before a change: name the baseline,
+  write the predicted effect and the guardrails. After: record the verdict
+  against the prediction. Revert what did not earn its place.
+- **One direction (INV-13).** Before recording or acting on a decision, the
+  owner's included, check it against the vision, the invariants and the
+  decision index. If it conflicts, name the conflict and ask which holds.
 
 ## Stop and ask the owner before you
 
 - change `docs/VISION.md` or `docs/INVARIANTS.md`;
 - spend money, or start a run estimated above 1 hour of paid compute;
 - resolve an open question marked "owner decides";
+- act on an instruction that conflicts with a recorded decision or invariant;
 - delete or rewrite raw results, datasets or evaluation assets;
 - add a heavyweight dependency or a second implementation of something that
   already exists.
@@ -90,9 +105,11 @@ your reasoning. Silent workarounds are worse than disagreement.
 | `tests/` | Known-answer and integrity tests |
 | `experiments/` | One folder per experiment: plan, config, raw results, report |
 | `reports/` | Cross-experiment syntheses written for the owner's decisions |
+| `lessons/` | What was learned: owner–agent collaboration, surprises, rules |
 | `scripts/` | Thin command-line entry points |
 | `notebooks/` | Thin Colab launchers only |
-| `data/`, `runs/` | Datasets and run outputs (contents git-ignored) |
+| `data/` | Datasets and evaluation assets, stored in Git LFS |
+| `runs/` | Run outputs (git-ignored) |
 
 ## Commands
 
@@ -107,8 +124,11 @@ uv run ruff format     # format
 
 - The owner writes in Vietnamese; reply to the owner in Vietnamese. Everything
   committed to the repo (code, docs, reports, commit messages) is in English.
+- Be candid with the owner. No flattery: say when an idea is unproven,
+  costly or wrong, and when a request cannot be delivered as asked.
 - IDs are stable and never reused: `INV-n` invariants, `D-nnn` decisions,
-  `Q-nnn` open questions, `EXP-nnn` experiments, `R-nnn` reports.
+  `Q-nnn` open questions, `EXP-nnn` experiments, `R-nnn` reports, and
+  `C-`/`S-`/`L-nnn` in `lessons/`.
 - Python 3.12, `uv`, `pytest`, `ruff`. Type hints on public functions.
 - Commit small and often; one logical change per commit; never commit with
   failing tests.

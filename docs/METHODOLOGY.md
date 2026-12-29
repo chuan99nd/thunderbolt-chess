@@ -150,8 +150,9 @@ with Elo in this project is reported with it.
 
 ## 7. Measuring compute and speed
 
-Definitions and budget tiers are in [COMPUTE.md](COMPUTE.md). For any timing
-measurement:
+Definitions and budget tiers are in [COMPUTE.md](COMPUTE.md); the metrics
+recorded and the rule for judging a change are in
+[MONITORING.md](MONITORING.md). For any timing measurement:
 
 - state device, precision, batch size, framework version and power state;
 - warm up before timing; time many repetitions; report median and spread;

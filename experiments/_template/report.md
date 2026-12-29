@@ -19,6 +19,17 @@ only if that is true.
 Primary metric first, with 95% interval and `n`. Then secondary metrics.
 Each figure and table names the script that produced it.
 
+## Outcome against prediction (INV-12)
+
+| Metric | Role | Baseline | Predicted | Measured (95% interval, n) | Verdict | Against prediction |
+| --- | --- | --- | --- | --- | --- | --- |
+| | primary | | | | improved / regressed / equivalent / inconclusive | as / better / worse than predicted |
+| | guardrail | | | | | |
+
+- **Overall:** accepted | reverted | left off by default.
+- **Surprises:** anything outside its predicted interval, and the
+  explanation. No explanation yet → say so; do not build on it.
+
 ## Checks
 
 - Instrument checks run (A/A, anchors) and their outcome.
@@ -37,6 +48,8 @@ Post-hoc observations go here, labelled as post-hoc.
 ## Cost
 
 Actual laptop time and paid compute against the estimate; ledger row added.
+The budget card per arm with its measured column, and measured ÷ estimated
+for each field; any ratio outside 0.5–2 is explained.
 
 ## Errata
 

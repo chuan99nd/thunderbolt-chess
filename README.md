@@ -13,6 +13,7 @@ explicit compute and money budget — with every claim backed by evidence.
 | an AI agent | [AGENTS.md](AGENTS.md), then [docs/STATE.md](docs/STATE.md) |
 | a human wanting the big picture | [docs/VISION.md](docs/VISION.md), [docs/ROADMAP.md](docs/ROADMAP.md) |
 | looking for results | [experiments/REGISTRY.md](experiments/REGISTRY.md), [reports/](reports/README.md) |
+| looking for what was learned | [lessons/](lessons/README.md) |
 
 ## Setup
 

@@ -1,7 +1,8 @@
 # Roadmap
 
 Phases run in order. A phase ends only when its exit gate is met and recorded
-in [STATE.md](STATE.md). The order is deliberate: instruments before design,
+in [STATE.md](STATE.md), and the decision index has been re-read against the
+vision ([DECISIONS.md](DECISIONS.md), step 6). The order is deliberate: instruments before design,
 design before spending, breadth before depth.
 
 Status of each phase lives in `STATE.md`, not here.
@@ -18,6 +19,11 @@ invariants and open questions.
 Everything needed to measure, none of which depends on the model design.
 All of it runs on the laptop at zero cost.
 
+- Monitor, built first because everything after it reports through it: run
+  records, system sampler, the change verdict (baseline, prediction,
+  guardrails), the pre-flight efficiency gate and the owner's dashboard.
+  Contract in [MONITORING.md](MONITORING.md); build order M1–M9 in
+  [MONITORING_PLAN.md](MONITORING_PLAN.md) section 7.
 - Rules engine: board, move generation, game end, the declared repetition
   ruleset (Q-004).
 - Arena: match runner, paired openings, budget enforcement, full game records.
@@ -29,7 +35,9 @@ All of it runs on the laptop at zero cost.
 
 **Exit gate:** an instrument validation report (`R-001`) showing every test in
 [METHODOLOGY.md](METHODOLOGY.md) section 3 passing, with the measured
-`sigma_game` and draw rate replacing the `UNVERIFIED` assumptions.
+`sigma_game` and draw rate replacing the `UNVERIFIED` assumptions; the
+dashboard generated from those real runs; and one change taken through the
+full predict–measure–verdict loop as a worked example.
 
 ## Phase 2 — Design
 

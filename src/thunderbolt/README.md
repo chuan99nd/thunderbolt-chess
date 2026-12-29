@@ -15,10 +15,11 @@ otherwise.
 
 | Module | Responsibility | Phase |
 | --- | --- | --- |
+| `monitor` | run records, metric log, change verdicts, dashboard ([contract](../../docs/MONITORING.md)) | 1, first |
 | `rules` | board, move generation, game end, repetition ruleset, perft | 1 |
 | `arena` | play matches between players under an enforced budget tier | 1 |
 | `rating` | Elo, intervals, round-robin fit, sample-size calculation | 1 |
-| `compute` | FLOP counting, benchmarking, provenance records | 1 |
+| `compute` | FLOP counting, benchmarking | 1 |
 | `data` | dataset generation, manifests, loading | 2 |
 | `models` | model definitions, one file per family | 2 |
 | `train` | the single training loop | 2 |
@@ -28,8 +29,12 @@ otherwise.
 ```
 rules  <-  arena  <-  (players built from models)
 rules  <-  data   <-  train  ->  models
-rating, compute: depend on nothing else in the package
+rating, compute, monitor: depend on nothing else in the package
 ```
+
+- Everything that produces numbers (`train`, `arena`, benchmarks) writes them
+  through `monitor`. There is one run-record format and one code path that
+  writes it (INV-12).
 
 - `rules` imports nothing from the rest of the package and no ML framework.
   It is the ground truth; it must stay small and exhaustively tested.

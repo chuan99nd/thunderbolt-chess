@@ -1,0 +1,4 @@
+# Dataset files go through Git LFS (D-008); the README and manifests stay in git
+data/** filter=lfs diff=lfs merge=lfs -text
+data/README.md !filter !diff !merge text
+data/manifests/** !filter !diff !merge text

@@ -8,10 +8,7 @@ __pycache__/
 dist/
 build/
 
-# Data and run outputs: rebuilt from manifests, never committed (see data/README.md)
-data/*
-!data/README.md
-!data/manifests/
+# Run outputs: never committed
 runs/
 
 # Model checkpoints and other large binaries, wherever they appear
@@ -23,6 +20,9 @@ runs/
 *.mlpackage/
 *.npz
 *.npy
+
+# Everything under data/ is committed, through Git LFS (D-008)
+!data/**
 
 # Notebooks
 .ipynb_checkpoints/

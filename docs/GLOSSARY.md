@@ -41,6 +41,15 @@ depth 3 = 79,666, depth 4 = 3,290,240.
 | GFLOP | 10^9 FLOPs. |
 | FLOP/s | A rate; a property of hardware plus implementation. |
 | MAC | Multiply-accumulate; `FLOPs = 2 × MACs`. |
-| Budget tier | A named, fixed compute allowance at which models are compared. |
-| Utilization | Achieved FLOP/s divided by the device's peak FLOP/s. |
+| Budget tier | A named set of caps on the budget axes at which models are compared. |
+| Budget card | A model's cost on every axis, as estimated beforehand and as measured. |
+| Evaluation (network) | One forward pass of the model. A move may spend one or many. |
+| Yield (of a dataset) | The strength a fixed reference model reaches on it for a fixed training budget. |
+| Compute unit (CU) | Colab's billing currency. Bought with money, burned per hour at a rate set by the runtime's GPU. Not a measure of computation. |
+| Utilization | Achieved FLOP/s divided by the device's measured ceiling. Not the "GPU utilization" a system monitor shows. |
+| GPU busy time | Share of time at least one kernel was running (NVML `utilization.gpu`). Detects an idle GPU, not an efficient one. |
+| SM | Streaming multiprocessor: the unit of an NVIDIA GPU that executes kernels. SM activity and occupancy say how much of the chip a kernel fills. |
+| Roofline | A performance model placing a workload under two ceilings, compute and memory bandwidth, to show which one binds. |
+| Pre-flight gate | The short efficiency and cost check run before a long or paid job. |
+| Probe set | The frozen positions on which every checkpoint is scored the same way. |
 | Reference hardware | The device on which wall-clock numbers are reported (D-002). |

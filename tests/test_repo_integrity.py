@@ -32,6 +32,7 @@ def test_core_files_exist():
         "docs/STATE.md",
         "docs/METHODOLOGY.md",
         "docs/COMPUTE.md",
+        "docs/MONITORING.md",
         "docs/ROADMAP.md",
         "docs/DECISIONS.md",
         "docs/OPEN_QUESTIONS.md",
@@ -56,7 +57,16 @@ def test_entry_documents_stay_short():
 
 
 def test_every_working_folder_has_a_readme():
-    folders = ["experiments", "reports", "data", "notebooks", "scripts", "tests", "src/thunderbolt"]
+    folders = [
+        "experiments",
+        "reports",
+        "lessons",
+        "data",
+        "notebooks",
+        "scripts",
+        "tests",
+        "src/thunderbolt",
+    ]
     missing = [f for f in folders if not (ROOT / f / "README.md").is_file()]
     assert not missing, f"folders without README.md: {missing}"
 
@@ -107,3 +117,28 @@ def test_experiment_folders_match_registry():
         f"registry and folders disagree: only in folders {sorted(set(folders) - registered)}, "
         f"only in registry {sorted(registered - set(folders))}"
     )
+
+
+def test_decision_log_is_coherent():
+    # INV-13: the index is what gets checked before a decision is recorded,
+    # so it must match the entries exactly.
+    text = read("docs/DECISIONS.md")
+    index = dict(re.findall(r"^\| (D-\d{3}) \|.*\| ([^|]+?) \|$", text, re.M))
+    entries = dict(re.findall(r"^## (D-\d{3}) .*?\n(.*?)(?=^## |\Z)", text, re.M | re.S))
+    assert set(index) == set(entries), (
+        f"index and entries disagree: {sorted(set(index) ^ set(entries))}"
+    )
+
+    problems = []
+    for decision, status in index.items():
+        superseded = re.fullmatch(r"superseded by (D-\d{3})", status)
+        if superseded:
+            if superseded[1] not in entries:
+                problems.append(f"{decision}: superseded by unknown {superseded[1]}")
+            elif f"Supersedes {decision}" not in entries[superseded[1]]:
+                problems.append(f"{superseded[1]} does not state 'Supersedes {decision}'")
+        elif status not in {"accepted", "provisional"}:
+            problems.append(f"{decision}: invalid status '{status}'")
+        if "**Consistency:**" not in entries[decision]:
+            problems.append(f"{decision}: no Consistency line")
+    assert not problems, f"decision log problems: {problems}"

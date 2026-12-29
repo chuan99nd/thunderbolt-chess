@@ -13,24 +13,87 @@ calculation before use (INV-5). 1 GFLOP = 10^9 FLOPs.
 **FLOP/s** — a rate, a property of hardware and implementation. It is never
 abbreviated to "FLOPs".
 
-## 2. The budgets
+## 2. The budget is a profile, not a number
 
-| Budget | Unit | What it bounds |
+What a player costs has several axes (D-009). They trade against each other —
+deeper search for a smaller network, better data for fewer training steps —
+and those trades are what this lab studies. So every axis is recorded for
+every model, and every comparison says which axes it holds equal.
+
+| Axis | Metric | Unit |
 | --- | --- | --- |
-| Inference | FLOPs per move | all model evaluations spent choosing one move, **including search** |
-| Training | total training FLOPs | every optimizer step of a training run |
-| Data generation | CPU-hours / GPU-hours | producing training data (logged, reported next to training) |
-| Money | VND | all paid compute, hard cap 2,000,000 VND (INV-9) |
-| Wall-clock | ms per move | measured on reference hardware, see section 3 |
+| **Inference: network** | FLOPs per network evaluation × evaluations per move = network FLOPs per move (mean and max over a game) | FLOPs |
+| **Inference: search** | evaluations per move (1 for a pure policy; one per simulation for tree search); sequential steps per move (what cannot be batched); non-network work such as move generation and tree updates | count; CPU-ms |
+| **Inference: memory** | parameters; model bytes at inference precision; peak memory including the search tree | count; bytes |
+| **Inference: time** | ms per move on reference hardware | ms |
+| **Training** | samples seen × training FLOPs per sample | FLOPs |
+| **Tuning overhead** | training FLOPs of every run needed to get the final one, discarded runs included | FLOPs |
+| **Data** | generation cost; size; quality (section 8) | CPU-hours; positions |
+| **Prior knowledge** | what was borrowed: a teacher engine and its strength, human games, opening book, tablebases, hand-made features | declared |
+| **Evaluation** | games × plies × cost per move, for every match the experiment needs | hours |
+| **Money and time** | VND, hard cap 2,000,000 (INV-9); wall-clock against the deadline (D-007) | VND; hours |
+| **Energy** (optional) | joules per move, where power can be read | J |
 
-Numeric tiers for the inference and training budgets are **not yet set**
-(open question Q-002). They are fixed in Phase 2, before screening, and
-recorded in [DECISIONS.md](DECISIONS.md). Once a tier is used by a registered
-experiment its definition does not change; a new tier gets a new name.
+Notes on the axes:
 
-Because the inference budget counts search, a small network that searches
-many positions and a large network that evaluates one position compete on
-equal terms. That trade-off is one of the things this lab is for.
+- **Search is inside the inference budget.** Running a hundred simulations
+  before answering costs a hundred evaluations. A small network that searches
+  and a large one that answers at once compete on equal terms.
+- **Sequential steps are a separate number** because they set latency, not
+  FLOPs: simulations that depend on each other and tokens generated one
+  after another cannot simply be batched away.
+- **Sequence models pay for history.** If the input grows with the game, cost
+  per move grows with the ply; report the mean over games of realistic
+  length, and whether cached state is reused.
+- **FLOPs are blind to precision.** An 8-bit operation counts the same as a
+  32-bit one. Precision is recorded on the card; its benefit shows on the
+  realized leaderboard (section 3), not the theoretical one.
+- **Non-network work is not FLOPs.** It is reported in CPU-ms and is bounded
+  by the realized leaderboard.
+- **Evaluation is compute too.** A tier so heavy that a 1,500-game match
+  takes a day makes every experiment slow; tier choice must account for it.
+- **Prior knowledge is not free.** A model distilled from a strong engine
+  inherits that engine's search. It is compared with others on the same
+  footing, or the difference is stated.
+
+### Budget card
+
+Every model has one, first as estimates (section 7), then as measurements:
+
+| Field | Estimated | Measured |
+| --- | --- | --- |
+| parameters; bytes at inference precision | | |
+| FLOPs per evaluation | | |
+| evaluations per move (mean, max); sequential steps per move | | |
+| network FLOPs per move (mean, max) | | |
+| non-network CPU-ms per move | | |
+| ms per move on reference hardware; peak memory | | |
+| samples seen; training FLOPs; tuning overhead | | |
+| training hours, compute units, VND | | |
+| dataset ID; generation CPU-hours; prior knowledge | | |
+
+### Tiers
+
+A **tier** is a named set of caps on these axes: at least network FLOPs per
+move (mean, with a maximum per move), training FLOPs, and the dataset or data
+budget. Numeric tiers are **not yet set** (Q-002); they are fixed in Phase 2,
+before screening, and recorded in [DECISIONS.md](DECISIONS.md). Once a tier
+is used by a registered experiment its definition does not change; a new
+tier gets a new name.
+
+### What must be equal for which claim (INV-4)
+
+| Claim | Held equal | Free to vary |
+| --- | --- | --- |
+| a better model design | inference tier, training FLOPs, dataset, prior knowledge | architecture; how the tier is split between network and search |
+| a better search | the network; network FLOPs per move | search method; evaluations per move |
+| a better training recipe | architecture, dataset, training FLOPs, inference tier | optimizer, schedule, loss |
+| a better dataset | a fixed reference model, training FLOPs, inference tier | the dataset, with its generation cost reported |
+| a faster implementation | the weights, or shown equivalence (INV-12); reference hardware | precision, compilation, batching, kernels |
+| better end to end | total money and total time | everything |
+
+A comparison that matches none of these rows can be reported, but as a
+description, not as a claim that one thing is better.
 
 ## 3. Two leaderboards
 
@@ -42,7 +105,7 @@ equal terms. That trade-off is one of the things this lab is for.
 The gap between them is the hardware-optimization opportunity. Summarise it as
 
 ```
-utilization = (FLOPs per move / seconds per move) / peak FLOP/s of the device
+utilization = (FLOPs per move / seconds per move) / ceiling FLOP/s of the device
 ```
 
 Low utilization means the model is not using the hardware well (memory-bound,
@@ -59,33 +122,185 @@ optimization work looks first.
 | Chip | Apple M4 Pro, 8 performance + 4 efficiency cores |
 | Memory | 24 GB unified |
 | OS | macOS 15.3.1 |
-| Peak FLOP/s (CPU, GPU) | not yet measured |
+| Compute and memory-bandwidth ceilings (CPU, GPU) | not yet measured (MONITORING_PLAN step M5) |
+| Monitoring tools used | built-ins, no sudo: `sysctl kern.memorystatus_vm_pressure_level`, `pmset -g therm` (both checked 2026-12-29). `macmon` not installed (D-010); Xcode not installed (Q-009) |
 
 Used for: rules engine, data generation, smoke tests, small training runs,
 arena matches, and as the **primary reference inference device** (D-002).
 
 ### Paid compute: Google Colab
 
-Used for training runs that do not fit the laptop. GPU types on offer, their
-prices and their peak FLOP/s are `UNVERIFIED` and must be checked on the
-Colab pricing page before the first paid session (Q-007). Note: the owner
-mentioned RTX 40/50 cards; Colab's menu has historically been datacenter GPUs
-(T4, L4, A100 class), `UNVERIFIED` for the current menu.
+Used for training runs that do not fit the laptop. Colab sells **compute
+units (CU)**; a runtime burns CU per hour at a rate that depends on its GPU.
+
+**Official facts** — read from the Colab pricing page on 2026-12-29
+(source [1]):
+
+| Fact | Value |
+| --- | --- |
+| Pay As You Go | US$9.99 per 100 CU; US$49.99 per 500 CU (no volume discount) |
+| Colab Pro | US$9.99 per month, 100 CU per month |
+| Colab Pro+ | US$49.99 per month, 600 CU per month, background execution up to 24 h |
+| CU expiry | 90 days after purchase or grant; not refundable, not transferable |
+| Paid plans sold in Vietnam | yes |
+| GPU menu | "will vary over time"; no list and no CU-per-hour rates are published |
+| Resources | not guaranteed; availability and limits change dynamically |
+
+**Burn rates** — `UNVERIFIED`: community measurements relayed by a
+third-party vendor blog (sources [2], [3]), not Google. Low end is a
+July 2026 measurement, high end is user reports from October–December 2026,
+when several users reported rates rising. Read the real rate in the Colab
+interface before every run.
+
+| Runtime | GPU memory | CU per hour | Sold to |
+| --- | --- | --- | --- |
+| T4 | 16 GB | 1.07 – 1.19 | all paid plans |
+| L4 | 24 GB | 1.54 – 1.94 | all paid plans |
+| A100 | 40 GB | 5.30 – ~7 | all paid plans |
+| A100 | 80 GB | 6.77 – 8.88 | all paid plans |
+| G4 (RTX PRO 6000 Blackwell) | 96 GB | 8.71 – 12.35 | Pro+ only since Aug 2026 |
+| H100 | 80 GB | ~18 | Pro+ only since Aug 2026 |
+| CPU only | — | ~0.07 (2024 figure) | all |
+
+No consumer RTX 40- or 50-series card appears on any list found. The only
+RTX-branded runtime is the G4 workstation/server card.
+
+**The budget in compute units.** Mid-market rate on 2026-12-28 was about
+26,000 VND per US$ (source [4]), so the 2,000,000 VND cap is about US$77.
+Whether Google adds tax at checkout for a Vietnamese account, and the card's
+foreign-exchange markup, are `UNVERIFIED`; hence two cases:
+
+| Case | Purchase | Cost | CU |
+| --- | --- | --- | --- |
+| No tax, no markup | 7 × 100 CU | US$69.93 ≈ 1,818,000 VND | 700 |
+| 10% tax + 3% card markup | 6 × 100 CU | ≈ 1,766,000 VND | 600 |
+
+**Plan with 600 CU.** GPU-hours that buys (600 CU at the high rate, to
+700 CU at the low rate):
+
+| Runtime | GPU-hours for the whole budget |
+| --- | --- |
+| T4 | ~500 – 650 |
+| L4 | ~310 – 450 |
+| A100 40 GB | ~85 – 130 |
+| A100 80 GB | ~70 – 100 |
+
+Which runtime gives the most training per CU for *our* models is not known
+and must be measured, not assumed: a few minutes of the real training
+workload on each candidate runtime, reported as samples per CU (Q-007).
+Small models often cannot fill a large GPU, so the cheapest card may win.
+
+Sources (accessed 2026-12-29):
+[1] <https://colab.research.google.com/signup/pricing> ·
+[2] <https://fastero.com/blog/colab-compute-units> ·
+[3] <https://fastero.com/blog/google-colab-gpu> ·
+[4] <https://www.investing.com/currencies/usd-vnd-historical-data>
 
 ## 5. Rules for paid runs
 
 1. INV-9 checklist passed: tests green, tiny-batch overfit, laptop smoke run.
-2. The experiment's `plan.md` states estimated hours and cost.
-3. Checkpoint often; Colab sessions can be pre-empted.
-4. Stop the runtime when the job ends. Idle runtimes burn budget.
-5. Add a ledger row the same day.
-6. If a run is going to exceed its estimate by more than 50%, stop and
+2. The experiment's `plan.md` states estimated hours and cost, a budget and a
+   deadline (D-007).
+3. The pre-flight efficiency gate has passed on the target runtime
+   ([MONITORING_PLAN.md](MONITORING_PLAN.md) section 4): the hardware is
+   being used well, and the projected cost and duration fit the plan.
+4. Buy compute units Pay As You Go, 100 at a time, just before the run that
+   needs them. They expire after 90 days and cannot be refunded (D-004).
+5. Read the runtime's CU-per-hour rate in the Colab interface at the start of
+   the session and write it in the ledger; published rates are unofficial and
+   have been moving.
+6. Checkpoint often; Colab sessions can be pre-empted and resources are not
+   guaranteed.
+7. Stop the runtime when the job ends. Idle runtimes burn budget.
+8. Add a ledger row the same day.
+9. If a run is going to exceed its estimate by more than 50%, stop and
    re-plan rather than push on.
 
 ## 6. Money ledger
 
 Hard cap: **2,000,000 VND**. Append-only.
 
-| Date | Experiment | Runtime (GPU type) | Hours | Cost (VND) | Running total (VND) | Note |
-| --- | --- | --- | --- | --- | --- | --- |
-| — | — | — | — | 0 | 0 | no paid compute yet |
+Two kinds of row: a **purchase** (money leaves, CU arrive) and a **session**
+(CU are burned). The cap applies to the "Paid (VND)" running total, taken
+from the actual card charge.
+
+| Date | Experiment | Event (GPU type, CU/h read in UI) | Hours | CU +/− | CU balance | Paid (VND) | Total paid (VND) | Note |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| — | — | — | — | 0 | 0 | 0 | 0 | no paid compute yet |
+
+## 7. Estimating before measuring
+
+Most of the budget can be estimated on paper before any code runs, and should
+be: an estimate costs nothing and catches plans that cannot fit. Estimates
+here are meant to be right **within a factor of 2**. A decision that hinges
+on less than a factor of 2 needs a measurement. Every estimate is later
+compared with the measured value on the budget card; a ratio outside 0.5–2 is
+a surprise to explain (INV-12).
+
+### Rules of thumb
+
+With `P` parameters outside embeddings, `T` tokens or board points
+processed, `L` layers, `d` width, and the 2-FLOPs-per-multiply-add
+convention:
+
+```
+transformer, one evaluation   F_eval ≈ 2·P·T  +  4·L·T²·d      (second term: attention, usually small at T ≈ 90)
+  with cached history         F_eval ≈ 2·P·t  +  4·L·t·n·d     (t new tokens, n tokens of context)
+convolution layer             F      ≈ 2·k²·C_in·C_out·H·W     (the board has H·W = 90 points)
+residual tower                F_eval ≈ 3240·B·C²                (B blocks of two 3×3 convs, C channels)
+
+per move                      F_move  ≈ evaluations_per_move × F_eval
+training                      F_train ≈ 3 × F_eval × samples_seen
+a match                       F_match ≈ games × plies_per_game × F_move
+self-play data                F_data  ≈ games × plies_per_game × F_move
+teacher-labelled data         CPU-hours ≈ positions × seconds_per_label / 3600 / cores
+
+hours        ≈ FLOPs / (ceiling FLOP/s × utilization) / 3600
+compute units ≈ hours × rate          VND ≈ compute units / 100 × pack price
+```
+
+`plies_per_game`, device ceilings and utilization are `UNVERIFIED` until
+Phase 1 measures them; until then use a stated assumption and carry it
+through.
+
+### Worked illustration
+
+Not a decision — a hypothetical model, to show the method and the sizes
+involved. Assumed (`UNVERIFIED`): 100 plies per game; an effective
+1 TFLOP/s on a Colab T4 and 0.2 TFLOP/s on the laptop for a model this
+small.
+
+| Quantity | Estimate |
+| --- | --- |
+| board transformer, P = 5 M, T = 90 | `F_eval ≈ 2 × 5e6 × 90 ≈ 0.9 GFLOP` |
+| pure policy, 1 evaluation per move | 0.9 GFLOP per move |
+| tree search, 100 simulations per move | 90 GFLOP per move |
+| training on 50 M samples | `3 × 0.9e9 × 5e7 ≈ 1.4e17 FLOPs` ≈ 37 h on the T4 ≈ 41 CU ≈ 107,000 VND |
+| 1,500-game match, pure policy | `1,500 × 100 × 0.9e9 ≈ 1.4e14 FLOPs` ≈ 11 minutes on the laptop |
+| the same match with 100 simulations | 100 times that ≈ 19 hours on the laptop |
+
+Two things the arithmetic already shows: one training run of this size is
+about 5% of the money, so the cap allows several candidates and seeds; and
+search multiplies the cost of *evaluation*, which is what will limit how
+heavy a tier can be.
+
+## 8. Dataset quality
+
+Data is part of the budget because it is bought with compute, and because
+the same training FLOPs go further on better data. Every dataset manifest
+(`data/README.md`) reports:
+
+| Aspect | Metric |
+| --- | --- |
+| Size | games, positions, unique positions, duplicate rate |
+| Label source | teacher and its setting (nodes or depth per label); the teacher's Elo at that setting against our anchors |
+| Label noise | on a sample: agreement of the teacher's move at this setting with its move at ten times the effort; spread of the value label |
+| Coverage | positions by game phase; distinct openings; balance of win, draw and loss |
+| Leakage | overlap with evaluation assets, which must be zero (INV-8) |
+| Cost | CPU-hours in total and per position |
+| **Yield** | the probe-set score and Elo a fixed small reference model reaches after a fixed number of training FLOPs on this dataset |
+
+Yield is the operational definition of quality here: a dataset is better if
+the same model, given the same training compute, plays better. The other
+rows explain *why* one dataset yields more than another.
+

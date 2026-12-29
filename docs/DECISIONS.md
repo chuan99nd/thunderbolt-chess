@@ -1,17 +1,87 @@
 # Decisions
 
-Append-only log of design choices. Never edit a past entry; supersede it with
-a new one that references it. Keep entries short: what, why, what was
-rejected, what would make us revisit.
+The log of design choices, and the process that keeps them pointing one way
+(INV-13). Decisions may change. What may not happen is two decisions in force
+that contradict each other, or a decision that quietly contradicts the vision.
 
-Status values: `accepted`, `provisional` (in force, revisit at the stated
+## Index
+
+Read this table before recording any decision. One row per entry; the
+`Status` column is the only part of a past entry that is ever edited.
+
+| ID | Decision | Level | Status |
+| --- | --- | --- | --- |
+| D-001 | Repo operating model: one canonical guide, `docs/` as memory | project | accepted |
+| D-002 | Reference inference hardware: the M4 Pro laptop, plus one Colab GPU | project | provisional |
+| D-003 | Tooling baseline: Python 3.12, uv, pytest, ruff; no ML framework yet | project | accepted |
+| D-004 | Paid compute bought Pay As You Go, 100 units at a time; plan on 600 | project | provisional |
+| D-005 | Monitoring and decision coherence become invariants INV-12, INV-13 | invariant | accepted |
+| D-006 | Monitoring stack: own run files, psutil/NVML/macmon, torch.profiler, ncu, matplotlib dashboard | project | provisional |
+| D-007 | Money against time: every plan has a budget and a deadline; cheapest runtime that meets the deadline | project | accepted |
+| D-008 | Data in `data/` is committed through Git LFS | project | accepted |
+| D-009 | The compute budget is a profile of axes with a budget card; estimate first, then measure | project | accepted |
+| D-010 | No `macmon` on the laptop; Mac metrics from built-in commands only (narrows D-006) | project | accepted |
+| D-011 | `lessons/` records collaboration, surprises and lessons, under honesty rules; updated at hand-off | project | accepted |
+
+Status values: `accepted`, `provisional` (in force; revisit at the stated
 point), `superseded by D-nnn`.
+
+## Levels
+
+A lower level never contradicts a higher one.
+
+| Level | Lives in | Changed by |
+| --- | --- | --- |
+| vision | [VISION.md](VISION.md) | owner only |
+| invariant | [INVARIANTS.md](INVARIANTS.md) | owner only, with an entry here |
+| project | this file | owner, or agent where delegated |
+| experiment | the experiment's `plan.md` | whoever writes the plan |
+
+## Process for every decision, the owner's included
+
+1. **Check before recording.** Read the vision, the invariants and the index
+   above. Ask: does the new decision contradict any of them? Does it change
+   what earlier results mean (a redefined budget tier, a changed ruleset, a
+   new evaluation suite)?
+2. **No conflict** → append the entry, with its `Consistency` line stating
+   what was checked.
+3. **Conflict with an earlier decision** → say so to the owner before acting:
+   what conflicts, why, and the options (keep the old one, supersede it, or
+   narrow the new one). If the owner supersedes: append the new entry with
+   `Supersedes D-nnn`, flip the old entry's status, and do the **impact
+   sweep** in the same commit — update every doc that states the old
+   decision, and mark in the experiment registry every result measured under
+   it that is no longer comparable.
+4. **Conflict with an invariant or the vision** → the higher text is changed
+   first, explicitly and by the owner, and everything below is then brought
+   into line. An exception is never carved out underneath it.
+5. **An instruction in chat that conflicts with this log** is neither obeyed
+   silently nor refused silently. The agent names the conflict and asks which
+   one holds.
+6. **At every phase gate** the index is re-read against the vision: stale
+   `provisional` entries are confirmed or superseded, and drift is reported.
+
+## Decision brief (what the owner is given to decide)
+
+```
+Decision needed:  one sentence
+Why now:          what it blocks
+Options:          for each — what it is, evidence (links), cost, risk
+Recommendation:   which, and how confident
+Consistency:      vision points, invariants and decisions it touches;
+                  conflicts; what would be superseded; which results
+                  would stop being comparable
+```
+
+## Entry format
+
+Append-only below this line. Keep entries short.
 
 ---
 
 ## D-001 — Repo operating model
 
-- **Date:** 2026-12-29 · **Status:** accepted · **By:** agent, at owner's request
+- **Date:** 2026-12-29 · **By:** agent, at owner's request
 - **Decision:** `AGENTS.md` is the single canonical agent guide (`CLAUDE.md`
   imports it). Durable context lives in `docs/`; `docs/STATE.md` is the
   catch-up entry point; each folder has a `README.md` with its local rules.
@@ -21,25 +91,190 @@ point), `superseded by D-nnn`.
   from the repo alone, with one source of truth per fact.
 - **Rejected:** per-tool instruction files with duplicated content (drift); a
   session journal (duplicates git history).
+- **Consistency:** first decision; follows the owner's brief. No conflict.
 
 ## D-002 — Reference inference hardware
 
-- **Date:** 2026-12-29 · **Status:** provisional, confirm in Phase 2 · **By:**
-  agent (owner delegated the choice)
+- **Date:** 2026-12-29 · **By:** agent (owner delegated the choice)
 - **Decision:** the local MacBook Pro (M4 Pro, 24 GB) is the primary reference
   device for wall-clock measurements. One Colab GPU type, chosen in Phase 2,
-  is the secondary reference.
+  is the secondary reference. Confirm in Phase 2.
 - **Why:** always available, free, and the same physical machine across the
   whole project, so timings stay comparable. Apple Silicon and an NVIDIA GPU
   together cover both optimization targets the owner wants to learn.
-- **Rejected:** RTX 40/50 as primary — not owned, and not known to be on
-  Colab's menu (`UNVERIFIED`, Q-007).
+- **Rejected:** RTX 40/50 as primary — not owned, and not on Colab's menu
+  (see D-004).
+- **Consistency:** serves INV-1 and INV-4 (one fixed device makes timings
+  comparable). No conflict.
 - **Revisit if:** the owner gets steady access to an RTX card.
 
 ## D-003 — Tooling baseline
 
-- **Date:** 2026-12-29 · **Status:** accepted · **By:** agent
+- **Date:** 2026-12-29 · **By:** agent
 - **Decision:** Python 3.12, `uv` for environments, `pytest`, `ruff`. A single
   package `thunderbolt` under `src/`. No ML framework is installed yet.
 - **Why:** minimal and standard. The framework is a design decision (Q-005)
   and should not be made by a scaffold.
+- **Consistency:** serves INV-10. No conflict.
+
+## D-004 — How paid compute is bought
+
+- **Date:** 2026-12-29 · **By:** agent; owner may override
+- **Decision:** buy Colab compute units Pay As You Go, 100 at a time, just
+  before the run that needs them. Plan the whole project on **600 CU**; a
+  seventh pack is bought only if the actual charges leave room under the cap.
+- **Why:** units expire 90 days after purchase and are not refundable, so
+  buying up front risks losing them; the 500-unit pack has no discount; tax
+  and card markup at checkout are unknown, so 600 is the safe planning
+  figure. Evidence: [COMPUTE.md](COMPUTE.md) section 4.
+- **Rejected:** one month of Pro+ (US$49.99 for 600 CU, about 17% cheaper per
+  unit, adds background execution and the G4/H100 runtimes). It forces most
+  of the budget into one 90-day window and must be cancelled by hand. Worth
+  reconsidering once Phase 3 has a firm schedule.
+- **Consistency:** implements INV-9 (the cap, cheap before expensive);
+  compatible with D-002, since no consumer RTX card was found on Colab's
+  menu. No conflict.
+
+## D-005 — Monitoring and decision coherence become invariants
+
+- **Date:** 2026-12-29 · **By:** owner (requested in chat); wording by agent,
+  awaiting the owner's review of the text
+- **Decision:** add INV-12 (every run is observed in the catalogued format;
+  every change is judged against a prediction written beforehand) and INV-13
+  (every decision is checked against the vision, the invariants and this log
+  before it takes effect; conflicts are resolved explicitly, top-down). The
+  contract for the first is [MONITORING.md](MONITORING.md); the process for
+  the second is at the top of this file. This log gained its index and the
+  `Consistency` line on every entry.
+- **Why:** the owner wants agents to be able to improve the system on their
+  own and to know whether a change helped, and wants the direction to stay
+  coherent as decisions accumulate and change.
+- **Rejected:** a third-party hosted experiment tracker as the source of
+  truth — agents read files more reliably than dashboards, and run data would
+  leave the machine. A hosted viewer may still be layered on top later.
+- **Consistency:** extends INV-2, INV-3 and INV-6 without changing them;
+  adds work to Phase 1 in [ROADMAP.md](ROADMAP.md), no reordering. The
+  earlier entries were reformatted in Phase 0, before the owner's first
+  review; their content is unchanged except D-002's note on RTX cards,
+  updated after the Colab check. No conflict.
+
+## D-006 — Monitoring stack
+
+- **Date:** 2026-12-29 · **By:** agent (owner delegated the choice)
+- **Decision:** the stack in [MONITORING_PLAN.md](MONITORING_PLAN.md)
+  section 1. Our own run-record files stay the source of truth, read through
+  a small CLI. Metrics come from `psutil`, NVML and `macmon`; operator
+  profiles from `torch.profiler`; GPU hardware counters from Nsight Compute
+  on demand. The owner's dashboard is static HTML drawn with `matplotlib`;
+  TensorBoard is an optional second sink. A pre-flight efficiency gate runs
+  before any long or paid job.
+- **Why:** agents read files from a terminal more reliably than they read a
+  tracker's UI; files move between Colab and the laptop by copying; every
+  piece is free, offline and replaceable. Evidence and sources in the plan.
+- **Rejected:** Trackio (beta, schema may change, no documented merge of a
+  remote store), MLflow (server and database for one laptop), Weights &
+  Biases (data leaves the machine), Aim (maintenance unclear), DCGM (needs a
+  root host engine).
+- **Consistency:** implements INV-12 and D-005 (files as source of truth);
+  the gate is a procedure under INV-9; one writer and one plotting library
+  follow INV-10. Assumes PyTorch for the profiling rows, which Q-005 has not
+  settled — hence provisional. No conflict.
+- **Revisit if:** Q-005 picks another framework; Trackio becomes stable; or
+  `ncu` turns out not to work on Colab.
+
+## D-007 — Money against time
+
+- **Date:** 2026-12-29 · **By:** owner (stated in chat: cost matters, and so
+  does time); rule worded by agent
+- **Decision:** every plan states a budget in VND and a deadline in
+  wall-clock hours. The runtime chosen is the cheapest one that meets the
+  deadline. A dearer GPU is taken when it is cheaper per sample or when the
+  deadline cannot otherwise be met, with the extra cost stated. Optimization
+  effort stops when what it can still save is worth less than the time it
+  takes.
+- **Why:** minimising money alone would always pick the slowest card and
+  could stall the project; minimising time alone would burn the cap.
+- **Consistency:** refines "fast, frugal, efficient" in the vision's
+  constraints; operates inside the cap of INV-9 and the purchasing rule of
+  D-004; choosing by cost per sample is INV-1 applied to training. No
+  conflict.
+
+---
+
+## D-008 — Data is committed through Git LFS
+
+- **Date:** 2026-12-29 · **By:** owner (stated in chat); wording by agent
+- **Decision:** files under `data/` are committed to the repo through Git LFS.
+  `data/README.md` and `data/manifests/` stay ordinary git files; `runs/`
+  stays git-ignored. Replaces the unnumbered convention that data is never
+  committed.
+- **Why:** data can be kept on GitHub without bloating git history.
+- **Consistency:** manifests and hashes still identify datasets (INV-6, INV-8
+  unchanged). LFS storage and bandwidth are metered by GitHub; anything beyond
+  the free quota is paid spend under the cap of INV-9. No conflict.
+
+## D-009 — The compute budget is a profile
+
+- **Date:** 2026-12-29 · **By:** owner (stated in chat: the budget has many
+  factors, estimates are enough to start); axes and rules worded by agent
+- **Decision:** a model's cost is recorded on every axis of
+  [COMPUTE.md](COMPUTE.md) section 2 — network FLOPs per move, evaluations
+  and sequential steps per move, memory, training FLOPs, tuning overhead,
+  data cost and quality, prior knowledge, evaluation cost, money and time —
+  on a budget card. Each field is estimated on paper first, to within a
+  factor of 2, then measured, and the ratio is tracked. A tier is a set of
+  caps on these axes. Each kind of claim has a stated list of axes that must
+  be equal.
+- **Why:** one number hides the trades the lab exists to study (network
+  against search, data against training steps), and a paper estimate catches
+  a plan that cannot fit before any compute is spent.
+- **Rejected:** a single FLOPs-per-move quota (ignores data, training and
+  evaluation cost); exact accounting from the start (not needed for
+  decisions that differ by more than a factor of 2).
+- **Consistency:** makes INV-4 precise without changing its text ("matched
+  budgets" now names which axes); estimate-then-measure is INV-12 applied to
+  cost; the data axis uses the manifests of D-008; money and deadline are
+  those of D-004 and D-007. Q-002 now asks for a set of caps rather than one
+  number. No registered result exists yet, so nothing loses comparability.
+  No conflict.
+
+## D-010 — No macmon on the laptop
+
+- **Date:** 2026-12-29 · **By:** owner (stated in chat)
+- **Decision:** `macmon` is not installed. On the Mac the sampler uses only
+  what the system already provides without sudo: host metrics, the
+  memory-pressure level, `pmset -g therm`, and the framework's memory
+  counters. Narrows D-006, which stays in force for everything else.
+- **Why:** the owner's call on what is installed on their machine.
+- **Cost, stated plainly:** GPU activity, power and temperature are not
+  sampled on the Mac. GPU use there is inferred from the step-time split and
+  batch scaling, and throttling from thermal warnings and throughput drift.
+  Energy per move cannot be reported for the Mac. Direct GPU counters exist
+  only on CUDA.
+- **Consistency:** D-006 listed `macmon` as the Apple source but left the
+  install to the owner (Q-009), so this resolves an open question rather than
+  contradicting a decision. D-002 (the Mac as reference device) is
+  unaffected: wall-clock timing does not depend on these counters. The
+  optional energy axis of D-009 is CUDA-only. Docs updated in the same
+  change: MONITORING_PLAN sections 1–4 and 7, MONITORING, COMPUTE, Q-009.
+- **Revisit if:** a Phase 4 question on the Mac needs power or GPU-activity
+  data; `sudo powermetrics`, run by the owner, is the fallback.
+
+## D-011 — A lessons folder, kept honestly
+
+- **Date:** 2026-12-29 · **By:** owner (requested in chat); rules worded by
+  agent
+- **Decision:** `lessons/` holds three logs — collaboration (what owner and
+  agent each added that the other lacked, and what cost or failed),
+  surprises, and distilled lessons — under the honesty rules in
+  [lessons/README.md](../lessons/README.md). Updating them is a step of the
+  hand-off protocol, and their statuses are reviewed at every phase gate.
+- **Why:** the owner wants to know, without flattery, what working together
+  produces that the agent alone would not.
+- **Rejected:** folding this into `STATE.md` or the decision log (it is
+  neither status nor a decision); writing it only at the end of the project
+  (memory of what existed "before" fades, and with it the honesty).
+- **Consistency:** extends the operating model of D-001 with one folder and
+  one hand-off step; the surprises log is the "learn" step of INV-12; entries
+  cite evidence as INV-2 requires. Adds a duty to every session, which L-005
+  in that same folder flags as a risk. No conflict.

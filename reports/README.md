@@ -30,7 +30,13 @@ Create a report folder when there is something to report; no empty folders.
 5. **Examples** — positions and game fragments that show how the models
    differ.
 6. **Threats to validity** — systematics checked, what remains unchecked.
-7. **Recommendation and next steps** — options for the owner, with costs.
+7. **Decision brief** — when the report asks the owner to decide: options,
+   costs, recommendation, and the consistency check against the vision,
+   invariants and earlier decisions, in the format given in
+   [docs/DECISIONS.md](../docs/DECISIONS.md).
+
+The owner's live view between reports is the generated dashboard described in
+[docs/MONITORING.md](../docs/MONITORING.md) section 7.
 
 ## Rules
 

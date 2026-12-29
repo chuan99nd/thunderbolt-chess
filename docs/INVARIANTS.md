@@ -81,3 +81,24 @@ copied code. No placeholder modules, no speculative abstractions, no dead code
 
 Everything committed to the repo — code, comments, docs, reports, commit
 messages — is in English.
+
+## INV-12 — Observe every run, judge every change against a prediction
+
+Every training, match and benchmark run writes its metrics and provenance to
+a run record in the catalogued format ([MONITORING.md](MONITORING.md)). Every
+change that claims an effect states, before it is measured, the predicted
+effect and the guardrail metrics that must not get worse, and is then judged
+against both. A change with no baseline, no prediction or no measurement is
+not an improvement, whatever it looks like. "No quality loss" must be shown
+as equivalence within a declared margin, not as a failure to see a
+difference.
+
+## INV-13 — One coherent direction
+
+Every decision, the owner's included, is checked against the vision, these
+invariants and the decision log before it takes effect
+([DECISIONS.md](DECISIONS.md)). Decisions can change; they change explicitly,
+by superseding the earlier one and updating everything that depended on it,
+and from the top down — never by a silent exception underneath a higher-level
+text. An agent that sees a conflict names it and asks; it neither complies
+silently nor refuses silently.
