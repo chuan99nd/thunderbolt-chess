@@ -12,10 +12,10 @@ from thunderbolt.data.generate import (
     NO_MOVE,
     NO_VALUE,
     EngineGamesConfig,
-    describe_files,
     generate_engine_games,
 )
 from thunderbolt.data.lots import ADJUDICATED, GamesLot
+from thunderbolt.hashing import describe_files
 from thunderbolt.rules import Outcome, Position, move_to_text
 from thunderbolt.uci import MATE, Engine, EngineError, parse_lines
 

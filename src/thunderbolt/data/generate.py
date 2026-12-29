@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import multiprocessing
 import random
 import time
@@ -172,13 +171,3 @@ def generate_engine_games(config: EngineGamesConfig, directory: Path) -> dict[st
         "wall_seconds": round(seconds, 1),
         "cpu_hours": round(seconds * config.workers / 3600, 3),
     }
-
-
-def describe_files(directory: Path) -> dict[str, Any]:
-    """Size and SHA-256 of every file of a lot, and one hash over all of them."""
-    files, combined = [], hashlib.sha256()
-    for path in sorted(directory.iterdir()):
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        files.append({"name": path.name, "bytes": path.stat().st_size, "sha256": digest})
-        combined.update(f"{path.name}:{digest}\n".encode())
-    return {"files": files, "content_hash": combined.hexdigest()}

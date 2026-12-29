@@ -18,7 +18,8 @@ from pathlib import Path
 
 import yaml
 
-from thunderbolt.data.generate import EngineGamesConfig, describe_files, generate_engine_games
+from thunderbolt.data.generate import EngineGamesConfig, generate_engine_games
+from thunderbolt.hashing import describe_files
 from thunderbolt.uci import Engine
 
 
@@ -38,6 +39,7 @@ def main() -> None:
     dirty = bool(git("status", "--porcelain", "--untracked-files=no"))
     if dirty and not args.exploratory:
         sys.exit("uncommitted changes: commit them, or pass --exploratory (INV-6)")
+    commit = git("rev-parse", "HEAD")  # read now: a long run must not see a later commit (L-011)
     lot_dir = args.data_dir / "lots" / spec["id"]
     manifest_path = args.data_dir / "manifests" / "lots" / f"{spec['id']}.yaml"
     if manifest_path.exists():
@@ -64,7 +66,7 @@ def main() -> None:
         "labels": labels,
         "generated_by": {
             "command": " ".join(sys.argv),
-            "commit": git("rev-parse", "HEAD"),
+            "commit": commit,
             "exploratory": dirty,
             "engine_identity": identity,
             "config": asdict(config),
