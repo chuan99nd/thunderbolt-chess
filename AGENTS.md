@@ -73,7 +73,7 @@ Work like an experimental physicist and a statistician. The full rules are in
   anything you have not verified with the literal word `UNVERIFIED`.
 - **Plan before run (INV-3).** `plan.md` is committed before the first result
   exists.
-- **Matched budgets (INV-4).** Never compare models at unequal compute.
+- **Matched budgets (INV-4).** No claim that something is better at unequal compute.
 - **Validate the instrument first (INV-5).** Rules engine, FLOP counter and
   rating pipeline must pass known-answer tests before their numbers are used.
 - **Cheap before expensive (INV-9).** Laptop smoke test before any paid run.

@@ -28,6 +28,7 @@ Read this table before recording any decision. One row per entry; the
 | D-015 | The ML framework is PyTorch (answers Q-005; narrows D-003) | project | accepted |
 | D-016 | INV-2 reworded: evidence of the kind that fits the claim | invariant | accepted |
 | D-017 | Corrections from the independent review: gate threshold, one paid-run checklist, state each fact once (narrows D-001) | project | accepted |
+| D-018 | INV-4 reworded: equal budgets are required for a claim of "better", not for every comparison | invariant | accepted |
 
 Status values: `accepted`, `provisional` (in force; revisit at the stated
 point), `superseded by D-nnn`. Either of the first two may be followed by
@@ -390,3 +391,20 @@ Append-only below this line. Keep entries short.
   unchanged. Point 3 restates D-001's "one source of truth per fact". The
   index status `narrowed by` now marks D-001, D-003, D-006 and D-011.
   No conflict.
+
+## D-018 — INV-4 limits claims, not comparisons
+
+- **Date:** 2026-12-29 · **By:** owner (approved in chat)
+- **Decision:** INV-4's first sentence now says a claim that a design,
+  search method, training recipe or dataset is better is made only at an
+  equal, measured budget, and points to the table in COMPUTE.md section 2
+  for which axes must be equal. Its second sentence keeps its meaning: an
+  unequal comparison may be reported, labelled, and supports no such claim.
+- **Why:** the old first sentence ("compared only at an equal tier") forbade
+  what the second sentence and the "better end to end" row allowed. Found
+  by the independent review.
+- **Consistency:** an invariant changed by the owner, with this entry. No
+  comparison that was allowed becomes forbidden, and no claim of "better"
+  that was forbidden becomes allowed. D-009 already defined the axes; METHODOLOGY
+  still has both sides of a match play at the same tier. No results exist
+  yet, so nothing loses comparability. No conflict.

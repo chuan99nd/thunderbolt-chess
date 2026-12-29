@@ -37,8 +37,11 @@ cannot support a claim.
 
 ## INV-4 — Matched budgets
 
-Models are compared only at an equal, measured budget tier. A comparison at
-unequal budgets is labelled as such and cannot support a "better design" claim.
+A claim that one design, search method, training recipe or dataset is better
+is made only at an equal, measured budget. Which budget axes must be equal
+depends on the claim; the table is in [COMPUTE.md](COMPUTE.md) section 2. A
+comparison at unequal budgets may be reported, labelled as such, and supports
+no such claim.
 
 ## INV-5 — Validate the instrument before using it
 
