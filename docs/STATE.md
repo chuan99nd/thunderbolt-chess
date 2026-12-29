@@ -10,19 +10,19 @@ exit gate (the owner's review of vision and invariants) is still open
 
 ## Now
 
-- Scaffold written: agent guide, vision, 13 invariants, methodology, compute
-  budget, monitoring contract and build plan, decision process, roadmap,
-  templates, integrity tests.
+- Scaffold written: guide, vision, 13 invariants, methodology, budget,
+  monitoring contract and plan, decision process, roadmap, templates, tests.
 - Rules engine built ([README](../src/thunderbolt/rules/README.md), D-019):
   a C core, tested against Fairy-Stockfish, with a debug build.
   **Perpetual chase is not implemented** (D-020).
-- No model, no data, no monitor code yet. No money spent.
+- Model families chosen (D-022); data schema and hypotheses were only
+  discussed in chat. No model, data or monitor code yet. No money spent.
 
 ## Next
 
 1. Owner reviews [VISION.md](VISION.md) and [INVARIANTS.md](INVARIANTS.md)
    (INV-12 and INV-13 came from D-005; INV-2 was reworded in D-016), and
-   answers Q-001 in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
+   answers Q-003 in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
 2. Rules engine: implement perpetual chase and test it against the
    reference (D-020, L-009).
 3. Rules engine: the optimization series of D-021. Its benchmark must
@@ -37,7 +37,7 @@ exit gate (the owner's review of vision and invariants) is still open
 ## Blocked
 
 - Nothing blocks Phase 1. Perpetual chase is needed before any arena
-  result is registered; Q-001 before Phase 2.
+  result is registered; Q-002, Q-003, Q-010 before the screening plan.
 - A C compiler on Colab is `UNVERIFIED` (D-019); check in the first session.
 
 ## Current baselines

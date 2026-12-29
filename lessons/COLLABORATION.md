@@ -16,7 +16,7 @@ documents.
 
 | Who helped whom | Scenes | Proven | Partly | Unproven |
 | --- | --- | --- | --- | --- |
-| owner → agent | C-001 – C-006, C-010 – C-012 | 1 (C-012) | 1 (C-004) | 7 |
+| owner → agent | C-001 – C-006, C-010 – C-014 | 1 (C-012) | 1 (C-004) | 9 |
 | agent → owner | C-007, C-008 | 2 (checked facts) | 0 | 0 |
 | a wish that could not be met | C-009 | — | — | — |
 
@@ -94,7 +94,7 @@ publishes. The laptop became the reference machine instead.
 trained on this budget; "GFLOPs" can be a count or a rate. The agent fixed
 the second and asked about the first.
 
-*Agent → owner. The first question (Q-001) is still unanswered.*
+*Agent → owner. The first question (Q-001) was answered later: C-014.*
 
 ## C-009 — Wanting to see, declining the tool
 
@@ -147,3 +147,16 @@ playing strength is not known.
 *Alone? No — the agent would have written Python and stopped sooner.
 Proven? No: nothing yet measures the rules engine's share of a move.
 → D-019, D-021*
+
+## C-014 — The owner kept the two the agent would have cut
+
+The agent laid out four model families and recommended screening three:
+a convolution tower as the known baseline, a board transformer, and a
+move-sequence model, leaving the CPU engine with a tiny network (NNUE) out
+because it teaches little about GPUs. It also said it expected the
+move-sequence model to lose and NNUE to win. The owner dropped the baseline
+and kept NNUE. The agent recorded the price: no known-good neural network
+to compare against, and no common unit of compute for the three yet.
+
+*Alone? No — the agent would have kept the baseline and left NNUE out.
+Proven? No: nothing is trained. → D-022, Q-010*

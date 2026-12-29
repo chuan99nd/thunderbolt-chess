@@ -32,6 +32,7 @@ Read this table before recording any decision. One row per entry; the
 | D-019 | The rules engine is our own C core, compiled on import; Fairy-Stockfish (`pyffish`) is the reference | project | accepted |
 | D-020 | Game end follows Fairy-Stockfish's xiangqi rules (answers Q-004) | project | accepted |
 | D-021 | The rules engine is optimised until ideas run out (narrows D-007) | project | accepted |
+| D-022 | Three model families are studied: board transformer, move-sequence decoder, NNUE with alpha-beta (answers Q-001) | project | accepted |
 
 Status values: `accepted`, `provisional` (in force; revisit at the stated
 point), `superseded by D-nnn`. Either of the first two may be followed by
@@ -494,3 +495,42 @@ Append-only below this line. Keep entries short.
   supports it independently.
 - **Revisit if:** once a model exists, the rules engine measures as a
   negligible share of time per move.
+
+## D-022 — Three model families: board transformer, move-sequence decoder, NNUE with alpha-beta
+
+- **Date:** 2026-12-29 · **By:** owner (chosen in chat, from the agent's
+  four candidates). Answers Q-001.
+- **Decision:** the candidate space is three families:
+  1. **Board transformer** — an encoder over the 90 board points as tokens,
+     with policy and value outputs.
+  2. **Move-sequence decoder** — a decoder-only transformer that reads the
+     game as move tokens and predicts the next one; the literal reading of
+     "LLM" in the brief.
+  3. **NNUE with alpha-beta** — a very small network evaluated
+     incrementally on the CPU inside an alpha-beta search.
+
+  A residual convolution tower is not studied.
+- **Why:** the owner's choice of what the lab should teach. The agent's
+  predictions, all `UNVERIFIED`: family 1 is the main GPU candidate; family
+  2 loses to it by more than 100 Elo at equal FLOPs per move; family 3 is
+  the strongest per unit of compute.
+- **Rejected:** the residual tower (proposed by the agent as the known
+  baseline); leaving family 3 out of the first round (the agent's
+  recommendation, because it teaches little about GPUs).
+- **Cost, stated plainly:** with no residual tower there is no known-good
+  neural baseline: if families 1 and 2 both play badly, a bug cannot be
+  told from a weak design by comparison, so the overfit test and the anchor
+  ladder must carry that. Family 3 needs an alpha-beta search and an
+  incremental, quantised evaluator, most likely in C. Its cost is integer,
+  sparse and incremental work on the CPU, which FLOPs per move describe
+  poorly; the three families meet fairly only on the realized leaderboard,
+  and how a tier is stated for all three is open (Q-010).
+- **Consistency:** the vision names Apple Silicon and NVIDIA GPUs as
+  optimization targets and does not exclude the CPU; D-021 already puts CPU
+  work in scope. INV-4 and the "better model design" row of COMPUTE.md
+  section 2 require an equal inference tier, which cannot yet be written
+  for family 3 against the others: no design claim across them until Q-010
+  is answered. An alpha-beta search is a new concept, not a second
+  implementation (INV-10). All three can train from one lot whose unit is
+  the game, labelled at every ply (D-012); Q-003 stays open. No registered
+  result exists, so nothing loses comparability. No conflict.

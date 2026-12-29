@@ -9,7 +9,7 @@ it alone.
 
 | ID | Question | Who decides | Needed by |
 | --- | --- | --- | --- |
-| Q-001 | What does "LLM" mean for this project? | owner | Phase 2 |
+| Q-001 | What does "LLM" mean for this project? | resolved → D-022 (three families) | — |
 | Q-002 | Numeric budget tiers (FLOPs per move, training FLOPs) | owner, on agent's proposal | Phase 2 |
 | Q-003 | Source of training data | owner, on agent's proposal | Phase 2 |
 | Q-004 | Xiangqi ruleset for repetition and adjudication | resolved → D-020 (as Fairy-Stockfish rules it) | — |
@@ -18,6 +18,7 @@ it alone.
 | Q-007 | Which Colab runtime to use (pricing and menu: answered, see notes) | agent measures, owner confirms | before first paid run |
 | Q-008 | How many training seeds per configuration the budget allows | agent proposes | Phase 2 |
 | Q-009 | Install full Xcode (Instruments) on the laptop? (`macmon`: resolved → D-010, not installed) | owner | Phase 4, only if needed |
+| Q-010 | How a budget tier is stated so that NNUE with alpha-beta and the two transformers can be compared | agent proposes, owner confirms | Phase 2, before the screening plan |
 
 ## Notes
 
@@ -32,10 +33,12 @@ broad:
    value outputs.
 3. Any **neural** player (CNN, transformer, hybrid), with or without search.
 
-A general-purpose pretrained text LLM prompted to play is assumed out of
-scope: it cannot be trained within the budget and would not teach the
-hardware lessons. Working assumption until the owner answers: reading 3 is
-the candidate space, with reading 1 as one candidate family in the screening.
+A general-purpose pretrained text LLM prompted to play is out of scope: it
+cannot be trained within the budget and would not teach the hardware
+lessons.
+
+Resolved → D-022: reading 3, narrowed to three families, of which reading 1
+is one.
 
 ### Q-002 — Budget tiers
 
@@ -98,3 +101,14 @@ per-operation timing on the Apple GPU and CPU cache-miss counters. Deep
 kernel-level work can be done on CUDA instead. Recommendation: do not
 install it unless Phase 4 hits a question on the Mac that only Instruments
 can answer. Installing software on the owner's machine is the owner's call.
+
+### Q-010 — One tier for three families
+
+The two transformers cost floating-point FLOPs on a GPU; NNUE with
+alpha-beta costs integer, sparse, incrementally updated work on the CPU,
+and visits far more positions per move. FLOPs per move do not put them on
+one scale. Options to weigh: compare across families only at equal ms per
+move on the laptop (the realized leaderboard), with FLOPs used only inside
+a family; or count NNUE's arithmetic as FLOPs by a stated convention.
+Whether "the laptop" means its CPU for one family and its GPU for the
+others must be said either way.
