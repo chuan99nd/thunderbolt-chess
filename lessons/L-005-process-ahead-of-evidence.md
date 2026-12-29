@@ -15,3 +15,6 @@ lab, untested rules can cost more than they protect.
 cut or relax the rest.
 
 *2026-12-29 · unresolved · raised by the agent, not by a failure*
+
+*2026-12-29, later: a review removed duplicated rules (D-017, L-007). The
+number of rules that have never been used is unchanged.*

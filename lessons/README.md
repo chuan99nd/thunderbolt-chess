@@ -17,6 +17,8 @@ outside the project can read it.
 | [L-004](L-004-run-the-tool-where-it-will-be-used.md) | A named tool is a guess until it has run on the target machine | half verified |
 | [L-005](L-005-process-ahead-of-evidence.md) | The process is ahead of the evidence | unresolved |
 | [L-006](L-006-the-price-list-lacked-the-number-that-mattered.md) | The price list did not contain the number that mattered | prices verified |
+| [L-007](L-007-copies-of-a-fact-drift.md) | A fact written in five places goes stale in one | applied once |
+| [L-008](L-008-green-tests-are-not-consistent-docs.md) | Ten green tests, thirteen contradictions | verified once |
 
 ## Writing a lesson
 
@@ -65,4 +67,5 @@ would the agent have done it alone, is it proven, what did it cost.
 
 In the same session as the event, as part of hand-off (AGENTS.md). No event,
 no entry. At every phase gate, update the statuses and the score in
-`COLLABORATION.md`, and drop lessons that were never used.
+`COLLABORATION.md`, and mark lessons that were never used as `retired`.
+Nothing is deleted.

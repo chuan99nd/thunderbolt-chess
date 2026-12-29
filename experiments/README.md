@@ -35,9 +35,10 @@ experiments/
 - **Raw results are immutable.** Wrong run → new run, plus an erratum line in
   `report.md`. Never edit or delete.
 - **Small files in git, large files out.** Game records and metrics as
-  compressed text go in `results/`. Checkpoints and large datasets live under
-  `runs/` or `data/` (git-ignored); `results/` holds a manifest with their
-  path, size and SHA-256.
+  compressed text go in `results/`. Checkpoints live under `runs/`, which
+  is git-ignored; `results/` holds a manifest with their path, size and
+  SHA-256. Datasets live under `data/`, which is **committed** through Git
+  LFS (D-008): never put a checkpoint or run output there.
 - **Provenance in every result file** (INV-6): commit, config hash, seeds,
   hardware, library versions.
 - **Variants are configs** (INV-10). If an experiment needs new code, the code

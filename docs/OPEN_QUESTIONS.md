@@ -13,8 +13,8 @@ it alone.
 | Q-002 | Numeric budget tiers (FLOPs per move, training FLOPs) | owner, on agent's proposal | Phase 2 |
 | Q-003 | Source of training data | owner, on agent's proposal | Phase 2 |
 | Q-004 | Xiangqi ruleset for repetition and adjudication | owner, on agent's proposal | Phase 1 (arena) |
-| Q-005 | ML framework | agent proposes, owner confirms | Phase 2 |
-| Q-006 | Anchor opponents beyond the random mover | agent proposes, owner confirms | Phase 1 |
+| Q-005 | ML framework | resolved → D-015 (PyTorch) | — |
+| Q-006 | Anchor opponents beyond the random mover | agent proposes, owner confirms | Phase 3; Phase 1 needs only the random mover |
 | Q-007 | Which Colab runtime to use (pricing and menu: answered, see notes) | agent measures, owner confirms | before first paid run |
 | Q-008 | How many training seeds per configuration the budget allows | agent proposes | Phase 2 |
 | Q-009 | Install full Xcode (Instruments) on the laptop? (`macmon`: resolved → D-010, not installed) | owner | Phase 4, only if needed |
@@ -63,10 +63,7 @@ recorded as a known limitation.
 
 ### Q-005 — Framework
 
-Input from the monitoring research (D-006): PyTorch runs the same code on
-CUDA and on the Apple GPU and has the richest profiling tools, but its
-profiler does not see the Apple GPU. A decision is still needed in Phase 2,
-weighing this against Apple-native options.
+Resolved → D-015: PyTorch.
 
 ### Q-006 — Anchors
 
@@ -90,18 +87,17 @@ Still open:
   rising in late 2026; read them in the Colab interface.
 - **Checkout total.** Tax and card markup for a Vietnamese account are
   unknown until the first purchase; record the actual charge in the ledger.
-- **Pay As You Go or one month of Pro+.** Owner decides; trade-off in D-004.
+- **Pay As You Go or one month of Pro+.** D-004 sets Pay As You Go as the
+  provisional default; the owner may switch.
 
 ### Q-009 — Tools on the laptop
 
-`macmon`: the owner decided not to install it (D-010). The Mac sampler uses
-built-in commands and has no GPU activity, power or temperature readings.
+`macmon`: not installed; what the Mac does and does not measure is stated
+once, in D-010.
 
-Xcode is **not required** by anything planned. It is listed only because
-Apple's profiler, Instruments, ships inside full Xcode and not in the
-Command Line Tools already installed. Instruments is the one way to see
-per-operation timing on the Apple GPU and CPU cache-miss counters. Without
-it the Mac still gives end-to-end timings, the step-time split, GPU
-activity and memory, and the deep kernel-level work can be done on CUDA,
-where the tools are better. Recommendation: do not install it unless Phase
-4 hits a question on the Mac that only Instruments can answer. Installing software on the owner's machine is the owner's call.
+Xcode is **not required** by anything planned. Apple's profiler,
+Instruments, ships only inside full Xcode, and is the one way to see
+per-operation timing on the Apple GPU and CPU cache-miss counters. Deep
+kernel-level work can be done on CUDA instead. Recommendation: do not
+install it unless Phase 4 hits a question on the Mac that only Instruments
+can answer. Installing software on the owner's machine is the owner's call.

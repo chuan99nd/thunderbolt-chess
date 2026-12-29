@@ -2,7 +2,7 @@
 
 How the contract in [MONITORING.md](MONITORING.md) will be built: the tool
 stack (D-006), the resource-efficiency model, the pre-flight gate that runs
-before any long or paid job, and the build order. **Nothing here is
+before long or costly runs, and the build order. **Nothing here is
 implemented yet.** A later session implements it by following section 7 in
 order; it does not re-open the choices unless a fact below turns out wrong.
 
@@ -23,10 +23,8 @@ not confirmed on our own machines is tagged `UNVERIFIED`.
 | Owner's dashboard | static HTML generated with `matplotlib` | one plotting library for dashboard and report figures; opens offline |
 | Live curves (optional) | TensorBoard, as a second sink of the same writer | mature, offline, built into Colab; copying a run folder is the import |
 
-The profiling rows assume PyTorch. The framework is still open (Q-005); this
-research is an argument for it — one code base on CUDA and Apple GPU, and the
-richest profiling tools. If another framework is chosen, only the profiling
-and memory-counter rows change.
+The framework is PyTorch (D-015): one code base on CUDA and on the Apple
+GPU, and the richest profiling tools.
 
 **Considered and not chosen:**
 
@@ -65,16 +63,9 @@ These shaped the plan and are easy to get wrong:
   Xcode — not installed on the laptop (checked: `xctrace` absent). Q-009.
 - **`with_flops` in the profiler is an estimate** for matrix multiply and 2D
   convolution only. It is not our FLOP counter.
-- **The Mac has no GPU-activity counter in this stack.** The owner chose not
-  to install `macmon` (D-010), and `powermetrics` needs sudo, which an agent
-  does not use. On the Mac, GPU use is inferred from the step-time split
-  (device-synchronized compute time against waiting and host time) and from
-  how throughput scales with batch size; throttling is detected from
-  `pmset -g therm` and from throughput drifting across repeated identical
-  blocks. Direct GPU counters exist only on CUDA.
-- **CPU cache-miss counters may be out of reach on both machines.** On Colab
-  the VM likely hides them (`UNVERIFIED`; check `perf list`); on the Mac they
-  need Instruments. Until available, cache behaviour is inferred (section 3).
+- **The Mac has no GPU-activity counter in this stack** (D-010). GPU use
+  there is inferred from the step-time split and from how throughput scales
+  with batch size; throttling from `pmset -g therm` and throughput drift.
 
 ## 3. Resource-efficiency model
 
@@ -112,10 +103,15 @@ overhead or starvation.
 
 ## 4. Pre-flight efficiency gate
 
-Run before any job that is long (over 1 hour) or paid. It answers two
-questions before the money is spent: *is the hardware being used well?* and
-*what will this run cost in VND and in hours?* The gate must itself cost
-under 2% of the run it protects, and at most about 10 minutes of paid time.
+Run before any job estimated above 1 hour or above 10 compute units.
+Shorter runs skip it. It answers two questions before the money is spent:
+*is the hardware being used well?* and *what will this run cost in VND and
+in hours?* The gate itself is capped at about 10 minutes and at 10% of the
+run it protects (provisional).
+
+Sessions whose whole purpose is measurement — the gate, step M9, comparing
+runtimes for Q-007 — are not gated. They are planned, capped and logged in
+the ledger like any paid session.
 
 Steps, on the target hardware with the real model and data:
 
@@ -187,7 +183,9 @@ wall-clock hours. The gate's projection gives cost and duration per runtime:
 
 ## 7. Build order
 
-Each step lands with its test (INV-10) and is used by the next.
+Each step lands with its test (INV-10) and is used by the next. M1–M8 are
+Phase 1 and run on the laptop at no cost. M9 waits for the first Colab
+session, whenever that is, and is not part of the Phase 1 gate.
 
 | Step | Deliverable | Acceptance test |
 | --- | --- | --- |
@@ -195,16 +193,15 @@ Each step lands with its test (INV-10) and is used by the next.
 | M2 | system sampler: `psutil`, NVML on CUDA, macOS built-ins on the Mac, each optional | fake back-ends; "unavailable" is never recorded as zero |
 | M3 | change verdict (pure functions), factor diff, and the compare CLI | known-answer cases for improved, regressed, equivalent, inconclusive; an undeclared factor difference is reported as a confound |
 | M4 | step-time split timer | synthetic delays recovered within tolerance |
-| M5 | ceiling microbenchmarks per device | repeat runs agree within the reported spread; values recorded in COMPUTE.md |
+| M5 | ceiling microbenchmarks, on the laptop | repeat runs agree within the reported spread; values recorded in COMPUTE.md |
 | M6 | pre-flight gate script | a deliberately slow loader is classed input-bound; a tiny batch overhead-bound |
 | M7 | dashboard generator | builds every panel from fixture runs |
 | M8 | optional TensorBoard sink | same values in both sinks |
-| M9 | first Colab session: check `ncu`, `perf`, NVML | availability recorded in COMPUTE.md, `UNVERIFIED` tags cleared |
+| M9 | first Colab session: check `ncu`, `perf`, NVML; measure that runtime's ceilings | availability and ceilings recorded in COMPUTE.md, `UNVERIFIED` tags cleared |
 
 Dependencies arrive with the step that needs them: `psutil` (M2),
-`nvidia-ml-py` (M2, Linux only), `matplotlib` (M7), `tensorboard` (M8).
-`macmon` is not installed, by the owner's decision (D-010). Xcode is not
-needed by any step here (Q-009).
+`nvidia-ml-py` (M2, Linux only), `torch` (M4), `matplotlib` (M7),
+`tensorboard` (M8). No step needs `macmon` or Xcode (D-010, Q-009).
 
 ## 8. Sources
 

@@ -11,23 +11,28 @@ Read this table before recording any decision. One row per entry; the
 
 | ID | Decision | Level | Status |
 | --- | --- | --- | --- |
-| D-001 | Repo operating model: one canonical guide, `docs/` as memory | project | accepted |
+| D-001 | Repo operating model: one canonical guide, `docs/` as memory | project | accepted; narrowed by D-017 |
 | D-002 | Reference inference hardware: the M4 Pro laptop, plus one Colab GPU | project | provisional |
-| D-003 | Tooling baseline: Python 3.12, uv, pytest, ruff; no ML framework yet | project | accepted |
+| D-003 | Tooling baseline: Python 3.12, uv, pytest, ruff; no ML framework yet | project | accepted; narrowed by D-015 |
 | D-004 | Paid compute bought Pay As You Go, 100 units at a time; plan on 600 | project | provisional |
 | D-005 | Monitoring and decision coherence become invariants INV-12, INV-13 | invariant | accepted |
-| D-006 | Monitoring stack: own run files, psutil/NVML/macmon, torch.profiler, ncu, matplotlib dashboard | project | provisional |
+| D-006 | Monitoring stack: own run files, psutil/NVML/macmon, torch.profiler, ncu, matplotlib dashboard | project | provisional; narrowed by D-010 |
 | D-007 | Money against time: every plan has a budget and a deadline; cheapest runtime that meets the deadline | project | accepted |
 | D-008 | Data in `data/` is committed through Git LFS | project | accepted |
 | D-009 | The compute budget is a profile of axes with a budget card; estimate first, then measure | project | accepted |
 | D-010 | No `macmon` on the laptop; Mac metrics from built-in commands only (narrows D-006) | project | accepted |
-| D-011 | `lessons/` records collaboration, surprises and lessons, under honesty rules; updated at hand-off | project | accepted |
+| D-011 | `lessons/` records collaboration, surprises and lessons, under honesty rules; updated at hand-off | project | accepted; narrowed by D-013 |
 | D-012 | Training data is a factor: typed immutable lots, immutable recipes, lineage stored with the model, factor diff | project | accepted |
 | D-013 | Lessons are one short file each; collaboration is told as short scenes; surprises fold into lessons (narrows D-011) | project | accepted |
 | D-014 | Work directly on `main`; agents commit on their own when work is done and green | project | accepted |
+| D-015 | The ML framework is PyTorch (answers Q-005; narrows D-003) | project | accepted |
+| D-016 | INV-2 reworded: evidence of the kind that fits the claim | invariant | accepted |
+| D-017 | Corrections from the independent review: gate threshold, one paid-run checklist, state each fact once (narrows D-001) | project | accepted |
 
 Status values: `accepted`, `provisional` (in force; revisit at the stated
-point), `superseded by D-nnn`.
+point), `superseded by D-nnn`. Either of the first two may be followed by
+`; narrowed by D-nnn`: the entry stays in force except for what the later
+one changes, so read that one too.
 
 ## Levels
 
@@ -335,3 +340,53 @@ Append-only below this line. Keep entries short.
   commits make easier. Concurrent sessions now share one branch, so L-003
   (re-read before appending, and before committing) matters more. No
   conflict.
+
+## D-015 — The framework is PyTorch
+
+- **Date:** 2026-12-29 · **By:** owner, on the agent's recommendation
+- **Decision:** PyTorch. It is added as a dependency at monitoring step M4,
+  the first step that needs it. Narrows D-003, whose "no framework yet"
+  ends there. Answers Q-005.
+- **Why:** monitoring steps M4–M6 and the FLOP counter need a framework, and
+  Phase 1 was otherwise blocked on a Phase 2 question. One code base runs on
+  CUDA and on the Apple GPU, with the richest profiling tools.
+- **Rejected:** an Apple-native framework — no Colab path, so two code
+  bases (INV-10).
+- **Cost, stated plainly:** its profiler does not see the Apple GPU (L-004).
+- **Consistency:** D-006 assumed PyTorch and is now firm on that point; it
+  stays provisional for its other reasons. D-002 unaffected. No conflict.
+
+## D-016 — INV-2 accepts evidence by kind of claim
+
+- **Date:** 2026-12-29 · **By:** owner (approved the agent's wording)
+- **Decision:** INV-2 now names three kinds of evidence: a measured result
+  cites experiment, commit and raw file; an outside fact its source and
+  date; a check on our own machines its command and date.
+- **Why:** as written, a price or a hardware fact could never comply, since
+  no experiment produces it. Found by the independent review.
+- **Consistency:** an invariant changed by the owner, with this entry, as
+  the levels table requires. Nothing is loosened for measured results. The
+  Colab and hardware facts in COMPUTE.md already cite sources and dates.
+  No conflict.
+
+## D-017 — Corrections from the independent review
+
+- **Date:** 2026-12-29 · **By:** agent, at the owner's instruction
+- **Decision:**
+  1. The pre-flight gate applies to runs above 1 hour or 10 compute units,
+     and is capped at about 10 minutes and 10% of the run. Measurement
+     sessions are planned and logged but not gated.
+  2. COMPUTE.md section 5 is the only checklist for paid runs; other files
+     point to it.
+  3. A fact is stated in one place and linked from the others.
+  4. Monitoring step M9 belongs to the first Colab session, not to Phase 1.
+  5. Narrows D-001: the integrity tests check `INV`, `D` and `Q` references
+     and match experiment folders to the registry; report IDs are not
+     checked. `docs/` has no `README.md`; `AGENTS.md` is its index.
+- **Why:** an outside review found thirteen contradictions that the tests
+  could not see; most came from one fact stated in several places (L-007,
+  L-008). The old gate cap of 2% was impossible for short runs.
+- **Consistency:** the gate is a procedure under INV-9, whose own list is
+  unchanged. Point 3 restates D-001's "one source of truth per fact". The
+  index status `narrowed by` now marks D-001, D-003, D-006 and D-011.
+  No conflict.

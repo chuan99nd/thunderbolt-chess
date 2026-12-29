@@ -94,6 +94,8 @@ Add a kind when a lot does not fit; do not stretch an existing one.
 - **Self-play is the exception.** A model that makes its own data cannot
   share a recipe with another. What is held equal then is the generation
   rule and the data budget, and the comparison says so.
+- **No checkpoints or run outputs here.** Everything under `data/` is
+  committed, whatever its file type. Those belong in `runs/`.
 - **Splits are frozen at creation**, by game, so positions from one game
   never sit on both sides.
 - **Evaluation assets are quarantined** (INV-8): they live under

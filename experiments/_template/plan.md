@@ -61,16 +61,12 @@ before the data exists.
   budget after this run.
 - **Deadline:** wall-clock hours from first start to last finish (D-007).
 
-## 8. Pre-flight checklist (INV-9)
+## 8. Pre-flight
 
-- [ ] `uv run pytest` green at the commit to be run
-- [ ] model overfits a tiny batch
-- [ ] full pipeline ran end to end on the laptop at toy scale
-- [ ] instruments used here have passing validation tests (INV-5)
-- [ ] cost estimate above is filled in and within budget
-- [ ] long (over 1 hour) or paid run: pre-flight efficiency gate passed on
-      the target runtime, output committed in `results/`
-      (docs/MONITORING_PLAN.md section 4)
+- [ ] every "before the run" item of docs/COMPUTE.md section 5 is met at the
+      commit to be run
+- [ ] where the efficiency gate applies, its output is committed in
+      `results/`
 
 ## 9. Known risks and systematics
 

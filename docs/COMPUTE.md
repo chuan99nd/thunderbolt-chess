@@ -86,11 +86,16 @@ tier gets a new name.
 | Claim | Held equal | Free to vary |
 | --- | --- | --- |
 | a better model design | inference tier, training FLOPs, dataset, prior knowledge | architecture; how the tier is split between network and search |
-| a better search | the network; network FLOPs per move | search method; evaluations per move |
+| a better search | the network and network FLOPs per move — hence the number of evaluations per move | how those evaluations are spent: the search method and its settings |
 | a better training recipe | architecture, dataset, training FLOPs, inference tier | optimizer, schedule, loss |
 | a better dataset | a fixed reference model, training FLOPs, inference tier | the dataset, with its generation cost reported |
 | a faster implementation | the weights, or shown equivalence (INV-12); reference hardware | precision, compilation, batching, kernels |
-| better end to end | total money and total time | everything |
+| better end to end (not a design claim) | total money and total time | everything, including the inference tier |
+
+Trading network size against the number of evaluations at a fixed FLOPs per
+move is a *design* comparison (first row), not a search comparison. The last
+row compares at equal money and time rather than at an equal inference tier;
+under INV-4 it is labelled as such and supports no claim about design.
 
 A comparison that matches none of these rows can be reported, but as a
 description, not as a claim that one thing is better.
@@ -123,7 +128,7 @@ optimization work looks first.
 | Memory | 24 GB unified |
 | OS | macOS 15.3.1 |
 | Compute and memory-bandwidth ceilings (CPU, GPU) | not yet measured (MONITORING_PLAN step M5) |
-| Monitoring tools used | built-ins, no sudo: `sysctl kern.memorystatus_vm_pressure_level`, `pmset -g therm` (both checked 2026-12-29). `macmon` not installed (D-010); Xcode not installed (Q-009) |
+| Monitoring tools | macOS built-ins, no sudo (checked 2026-12-29); what is and is not measured: D-010 |
 
 Used for: rules engine, data generation, smoke tests, small training runs,
 arena matches, and as the **primary reference inference device** (D-002).
@@ -198,23 +203,41 @@ Sources (accessed 2026-12-29):
 
 ## 5. Rules for paid runs
 
-1. INV-9 checklist passed: tests green, tiny-batch overfit, laptop smoke run.
-2. The experiment's `plan.md` states estimated hours and cost, a budget and a
-   deadline (D-007).
-3. The pre-flight efficiency gate has passed on the target runtime
-   ([MONITORING_PLAN.md](MONITORING_PLAN.md) section 4): the hardware is
-   being used well, and the projected cost and duration fit the plan.
-4. Buy compute units Pay As You Go, 100 at a time, just before the run that
-   needs them. They expire after 90 days and cannot be refunded (D-004).
-5. Read the runtime's CU-per-hour rate in the Colab interface at the start of
-   the session and write it in the ledger; published rates are unofficial and
-   have been moving.
-6. Checkpoint often; Colab sessions can be pre-empted and resources are not
+The only checklist for paid compute. Other files point here.
+
+**Before the run**
+
+1. Tests green at the commit to be run; the model overfits a tiny batch; the
+   full pipeline has run end to end on the laptop at toy scale (INV-9).
+2. Instruments the run relies on have passing validation tests (INV-5).
+3. The experiment's `plan.md` states estimated hours and cost, a budget and
+   a deadline (D-007).
+4. If the run is estimated above 1 hour or above 10 compute units: the
+   pre-flight efficiency gate has passed on the target runtime
+   ([MONITORING_PLAN.md](MONITORING_PLAN.md) section 4). Shorter runs skip
+   the gate.
+
+**Buying**
+
+5. Compute units are bought Pay As You Go, 100 at a time, just before the
+   run that needs them; they expire after 90 days and cannot be refunded.
+   This is the provisional default of D-004; the owner may switch to a month
+   of Pro+ (Q-007).
+
+**During**
+
+6. Read the runtime's CU-per-hour rate in the Colab interface at the start
+   of the session and write it in the ledger; published rates are unofficial
+   and have been moving.
+7. Checkpoint often; sessions can be pre-empted and resources are not
    guaranteed.
-7. Stop the runtime when the job ends. Idle runtimes burn budget.
-8. Add a ledger row the same day.
-9. If a run is going to exceed its estimate by more than 50%, stop and
+8. If a run is going to exceed its estimate by more than 50%, stop and
    re-plan rather than push on.
+
+**After**
+
+9. Stop the runtime when the job ends. Idle runtimes burn budget.
+10. Add a ledger row the same day.
 
 ## 6. Money ledger
 

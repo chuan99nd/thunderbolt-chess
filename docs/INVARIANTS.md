@@ -16,10 +16,16 @@ scope.
 
 ## INV-2 — Evidence or it did not happen
 
-Every claim in a report, in `STATE.md` or in a decision cites its evidence: an
-experiment ID, a commit and a raw result file. Every measured quantity carries
-an uncertainty and a sample size. A statement that has not been verified is
-tagged with the literal word `UNVERIFIED` until it is.
+Every claim in a report, in `STATE.md` or in a decision cites evidence of the
+kind that fits it:
+
+- a measured result — the experiment ID, the commit and the raw result file;
+- a fact from outside — its source and the date it was read;
+- an observation of our own machines — the command and the date.
+
+Every measured quantity carries an uncertainty and a sample size. A statement
+that has not been verified is tagged with the literal word `UNVERIFIED` until
+it is.
 
 ## INV-3 — Plan before run
 

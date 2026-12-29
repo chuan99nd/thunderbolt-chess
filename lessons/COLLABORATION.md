@@ -8,13 +8,15 @@ brief with no further input.
 
 ## Score so far
 
-*2026-12-29, Phase 0.* Nothing has been measured yet, so no idea here is
-proven. The owner has supplied direction and constraints the agent did not
-generate. Whether they make the project better or only heavier is unknown.
+*2026-12-29, Phase 0.* Nothing has been measured yet, so no idea about the
+model is proven. The owner has supplied direction and constraints the agent
+did not generate; whether they make the project better or only heavier is
+unknown. The one confirmed gain is C-012: defects found in the agent's own
+documents.
 
 | Who helped whom | Scenes | Proven | Partly | Unproven |
 | --- | --- | --- | --- | --- |
-| owner → agent | C-001 – C-006, C-010, C-011 | 0 | 1 (C-004) | 7 |
+| owner → agent | C-001 – C-006, C-010 – C-012 | 1 (C-012) | 1 (C-004) | 7 |
 | agent → owner | C-007, C-008 | 2 (checked facts) | 0 | 0 |
 | a wish that could not be met | C-009 | — | — | — |
 
@@ -119,3 +121,15 @@ asked for one short file per lesson and a story someone else would want to
 read. This page is the result.
 
 *Alone? No — the agent's default was thorough and heavy. → D-013*
+
+## C-012 — A second reader
+
+The agent's tests were green and it called the scaffold coherent. The owner
+handed the docs to another agent and brought back its review: thirteen
+contradictions, five duplications. Every quote checked out. The agent
+argued with five readings and conceded the rest, including one that blocked
+Phase 1.
+
+*Alone? No — the agent's check was its own tests, which passed. Proven?
+Yes, narrowly: the defects were real and are fixed; none had caused harm
+yet. → L-007, L-008, D-015, D-016, D-017*

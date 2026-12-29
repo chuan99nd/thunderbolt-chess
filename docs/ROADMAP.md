@@ -17,12 +17,13 @@ invariants and open questions.
 ## Phase 1 — Instruments
 
 Everything needed to measure, none of which depends on the model design.
+The framework is PyTorch (D-015), installed at the first step that needs it.
 All of it runs on the laptop at zero cost.
 
 - Monitor, built first because everything after it reports through it: run
   records, system sampler, the change verdict (baseline, prediction,
   guardrails), the pre-flight efficiency gate and the owner's dashboard.
-  Contract in [MONITORING.md](MONITORING.md); build order M1–M9 in
+  Contract in [MONITORING.md](MONITORING.md); build order M1–M8 in
   [MONITORING_PLAN.md](MONITORING_PLAN.md) section 7.
 - Rules engine: board, move generation, game end, the declared repetition
   ruleset (Q-004).
@@ -45,7 +46,7 @@ Done with the owner.
 
 - Resolve the owner-decides questions in
   [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md): what "LLM" means here, budget
-  tiers, data source, framework.
+  tiers, data source.
 - Write up candidate model designs, each with a block diagram and a FLOP
   breakdown, each fitted to the same budget tier.
 - Data pipeline with a manifest and a frozen train/validation split.

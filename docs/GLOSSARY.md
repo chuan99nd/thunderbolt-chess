@@ -55,6 +55,6 @@ depth 3 = 79,666, depth 4 = 3,290,240.
 | GPU busy time | Share of time at least one kernel was running (NVML `utilization.gpu`). Detects an idle GPU, not an efficient one. |
 | SM | Streaming multiprocessor: the unit of an NVIDIA GPU that executes kernels. SM activity and occupancy say how much of the chip a kernel fills. |
 | Roofline | A performance model placing a workload under two ceilings, compute and memory bandwidth, to show which one binds. |
-| Pre-flight gate | The short efficiency and cost check run before a long or paid job. |
+| Pre-flight gate | The short efficiency and cost check run before a job above 1 hour or 10 compute units. |
 | Probe set | The frozen positions on which every checkpoint is scored the same way. |
 | Reference hardware | The device on which wall-clock numbers are reported (D-002). |

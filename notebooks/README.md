@@ -13,7 +13,5 @@ Colab launchers only. A notebook here does four things and nothing else:
   `src/thunderbolt/` with a test. A notebook that cannot be replaced by three
   shell commands is doing too much.
 - **Commit notebooks with outputs cleared.**
-- **Before starting a paid runtime**, the rules in
-  [docs/COMPUTE.md](../docs/COMPUTE.md) section 5 apply: pre-flight checklist
-  done, cost estimated, checkpointing on, ledger row afterwards.
-- **Stop the runtime** when the job ends.
+- **Paid runtimes** follow [docs/COMPUTE.md](../docs/COMPUTE.md) section 5,
+  the only checklist for paid compute.

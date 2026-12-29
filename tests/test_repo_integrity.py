@@ -130,7 +130,11 @@ def test_decision_log_is_coherent():
     )
 
     problems = []
-    for decision, status in index.items():
+    for decision, full_status in index.items():
+        # "; narrowed by D-nnn" sends the reader of the index to the later entry.
+        status, _, narrowed_by = full_status.partition("; narrowed by ")
+        if narrowed_by and f"Narrows {decision}" not in entries.get(narrowed_by, ""):
+            problems.append(f"{narrowed_by} does not state 'Narrows {decision}'")
         superseded = re.fullmatch(r"superseded by (D-\d{3})", status)
         if superseded:
             if superseded[1] not in entries:

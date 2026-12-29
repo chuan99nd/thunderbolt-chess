@@ -36,7 +36,7 @@ Read on demand:
 | question the goal or scope | [docs/VISION.md](docs/VISION.md) |
 | design, run or analyse an experiment | [docs/METHODOLOGY.md](docs/METHODOLOGY.md) |
 | change code that affects strength or speed, log or read metrics | [docs/MONITORING.md](docs/MONITORING.md) |
-| build monitoring, or start a long or paid run (pre-flight gate) | [docs/MONITORING_PLAN.md](docs/MONITORING_PLAN.md) |
+| build monitoring, or start a run over 1 hour or 10 compute units (pre-flight gate) | [docs/MONITORING_PLAN.md](docs/MONITORING_PLAN.md) |
 | count FLOPs, benchmark, or spend money | [docs/COMPUTE.md](docs/COMPUTE.md) |
 | create, mix or load training data | [data/README.md](data/README.md) |
 | pick the next piece of work | [docs/ROADMAP.md](docs/ROADMAP.md) |
@@ -66,8 +66,10 @@ alone:
 Work like an experimental physicist and a statistician. The full rules are in
 [docs/INVARIANTS.md](docs/INVARIANTS.md); the ones most often at stake:
 
-- **Evidence or it did not happen (INV-2).** Every claim cites an experiment
-  ID, a commit and a raw result file, with uncertainty and sample size. Tag
+- **Evidence or it did not happen (INV-2).** Every claim cites evidence of the
+  kind that fits it: a result its experiment, commit and raw file; an
+  outside fact its source and date; a check on our machines its command and
+  date. Measured numbers carry uncertainty and sample size. Tag
   anything you have not verified with the literal word `UNVERIFIED`.
 - **Plan before run (INV-3).** `plan.md` is committed before the first result
   exists.
