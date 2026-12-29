@@ -38,6 +38,7 @@ Read on demand:
 | change code that affects strength or speed, log or read metrics | [docs/MONITORING.md](docs/MONITORING.md) |
 | build monitoring, or start a long or paid run (pre-flight gate) | [docs/MONITORING_PLAN.md](docs/MONITORING_PLAN.md) |
 | count FLOPs, benchmark, or spend money | [docs/COMPUTE.md](docs/COMPUTE.md) |
+| create, mix or load training data | [data/README.md](data/README.md) |
 | pick the next piece of work | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | make or revisit a design choice | [docs/DECISIONS.md](docs/DECISIONS.md), [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) |
 | meet an unfamiliar term | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
@@ -55,10 +56,10 @@ alone:
 3. Experiment touched → update its folder and its `REGISTRY.md` row.
 4. Money spent → add a ledger row in [docs/COMPUTE.md](docs/COMPUTE.md).
 5. Something was learned → add it to [lessons/](lessons/README.md) in the
-   same session: the owner's input changed what you did, you corrected the
-   owner's premise, an expectation proved wrong, or an idea failed. Follow
-   its honesty rules; no entry when nothing happened.
-6. `uv run pytest && uv run ruff check` pass.
+   same session: one short file per problem solved or expectation proved
+   wrong; a scene in the collaboration story when the owner's input changed
+   what you did or you corrected the owner. No entry when nothing happened.
+6. `uv run pytest && uv run ruff check` pass, then commit.
 
 ## How to work here
 
@@ -127,8 +128,10 @@ uv run ruff format     # format
 - Be candid with the owner. No flattery: say when an idea is unproven,
   costly or wrong, and when a request cannot be delivered as asked.
 - IDs are stable and never reused: `INV-n` invariants, `D-nnn` decisions,
-  `Q-nnn` open questions, `EXP-nnn` experiments, `R-nnn` reports, and
-  `C-`/`S-`/`L-nnn` in `lessons/`.
+  `Q-nnn` open questions, `EXP-nnn` experiments, `R-nnn` reports,
+  `LOT-nnn` data lots, `REC-nnn` data recipes, and `C-nnn`/`L-nnn` in
+  `lessons/`.
 - Python 3.12, `uv`, `pytest`, `ruff`. Type hints on public functions.
-- Commit small and often; one logical change per commit; never commit with
-  failing tests.
+- Work directly on `main`; no feature branches. When a piece of work is
+  done and tests and lint pass, commit it yourself without asking (D-014).
+  One logical change per commit. Push only when the owner asks.

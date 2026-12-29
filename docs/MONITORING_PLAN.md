@@ -191,9 +191,9 @@ Each step lands with its test (INV-10) and is used by the next.
 
 | Step | Deliverable | Acceptance test |
 | --- | --- | --- |
-| M1 | run-record writer and provenance capture | round trip; refuses a dirty tree unless exploratory; overhead under 2% on a tight loop |
+| M1 | run-record writer, provenance and factor capture | round trip; factors complete; refuses a dirty tree unless exploratory; overhead under 2% on a tight loop |
 | M2 | system sampler: `psutil`, NVML on CUDA, macOS built-ins on the Mac, each optional | fake back-ends; "unavailable" is never recorded as zero |
-| M3 | change verdict (pure functions) and the compare CLI | known-answer cases for improved, regressed, equivalent, inconclusive |
+| M3 | change verdict (pure functions), factor diff, and the compare CLI | known-answer cases for improved, regressed, equivalent, inconclusive; an undeclared factor difference is reported as a confound |
 | M4 | step-time split timer | synthetic delays recovered within tolerance |
 | M5 | ceiling microbenchmarks per device | repeat runs agree within the reported spread; values recorded in COMPUTE.md |
 | M6 | pre-flight gate script | a deliberately slow loader is classed input-bound; a tiny batch overhead-bound |

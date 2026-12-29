@@ -9,6 +9,12 @@
 Three sentences at most: claim → evidence → uncertainty. Then the decision
 the plan's rule produces.
 
+## Factor check
+
+The compare tool's diff of the arms' factors, set against the plan's
+declared diff. An undeclared difference is a confound: name it, and say
+whether the result survives it.
+
 ## Deviations from the plan
 
 Everything that differed from `plan.md`, and its likely effect. Write "None"

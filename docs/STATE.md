@@ -51,6 +51,8 @@ The run each new change is compared with (INV-12), one per budget tier.
 | 2026-12-29 | Budget made a multi-axis profile with estimation rules and dataset-quality metrics | [COMPUTE.md](COMPUTE.md) sections 2, 7, 8, D-009 |
 | 2026-12-29 | `macmon` declined; Mac metrics from built-ins only | D-010 |
 | 2026-12-29 | `lessons/` created and seeded from this session | [lessons/](../lessons/README.md), D-011 |
+| 2026-12-29 | Data organised as lots and recipes; lineage and factor diff required | [data/README.md](../data/README.md), D-012 |
+| 2026-12-29 | Lessons split into one short file each; agents now commit to `main` unprompted | D-013, D-014 |
 
 ## Known unverified statements
 

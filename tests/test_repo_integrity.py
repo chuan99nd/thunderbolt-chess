@@ -142,3 +142,40 @@ def test_decision_log_is_coherent():
         if "**Consistency:**" not in entries[decision]:
             problems.append(f"{decision}: no Consistency line")
     assert not problems, f"decision log problems: {problems}"
+
+
+def test_data_manifests_are_consistent():
+    # D-012: lot and recipe IDs are unique, and a recipe only names lots that exist.
+    manifests = ROOT / "data" / "manifests"
+    lots = [p.name for p in (manifests / "lots").glob("*")] if (manifests / "lots").is_dir() else []
+    recipes = list((manifests / "recipes").glob("*")) if (manifests / "recipes").is_dir() else []
+
+    lot_ids = [m[1] for name in lots if (m := re.match(r"(LOT-\d{3})-[a-z0-9-]+\.yaml$", name))]
+    assert len(lot_ids) == len(lots), f"lot manifests not named LOT-nnn-slug.yaml: {lots}"
+    assert len(set(lot_ids)) == len(lot_ids), f"duplicate lot numbers: {lot_ids}"
+
+    recipe_ids = []
+    for recipe in recipes:
+        match = re.match(r"(REC-\d{3})-[a-z0-9-]+\.yaml$", recipe.name)
+        assert match, f"recipe manifest not named REC-nnn-slug.yaml: {recipe.name}"
+        recipe_ids.append(match[1])
+        unknown = set(re.findall(r"LOT-\d{3}", recipe.read_text(encoding="utf-8"))) - set(lot_ids)
+        assert not unknown, f"{recipe.name} names lots with no manifest: {sorted(unknown)}"
+    assert len(set(recipe_ids)) == len(recipe_ids), f"duplicate recipe numbers: {recipe_ids}"
+
+
+def test_lessons_index_matches_files():
+    # D-013: one file per lesson, each listed once in the index.
+    lessons = ROOT / "lessons"
+    files = {
+        m[1]
+        for p in lessons.glob("L-*.md")
+        if (m := re.match(r"(L-\d{3})-[a-z0-9-]+\.md$", p.name))
+    }
+    assert len(files) == len(list(lessons.glob("L-*.md"))), (
+        "lesson files must be named L-nnn-slug.md"
+    )
+    indexed = re.findall(r"^\| \[(L-\d{3})\]", read("lessons/README.md"), re.M)
+    assert sorted(indexed) == sorted(files), (
+        f"lessons index and files disagree: {sorted(set(indexed) ^ files)}"
+    )

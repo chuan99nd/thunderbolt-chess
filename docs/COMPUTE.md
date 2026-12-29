@@ -287,8 +287,8 @@ heavy a tier can be.
 ## 8. Dataset quality
 
 Data is part of the budget because it is bought with compute, and because
-the same training FLOPs go further on better data. Every dataset manifest
-(`data/README.md`) reports:
+the same training FLOPs go further on better data. Every lot manifest
+(`data/README.md`) reports these, and a recipe reports its yield:
 
 | Aspect | Metric |
 | --- | --- |

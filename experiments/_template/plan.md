@@ -17,14 +17,17 @@ than B at tier T").
 
 ## 3. Design
 
-- **Compared:** which models / settings; what is held constant.
+- **Factors changed:** exactly what differs between the arms.
+- **Factors held equal:** code commit, model config, training config, data
+  recipe, seeds, budget tier, inference settings, evaluation assets — list
+  each with its ID or hash. Anything not listed as changed must be equal.
 - **Budget tier:** inference and training budgets, identical across arms
   (INV-4). State which row of "what must be equal for which claim"
   (docs/COMPUTE.md section 2) this comparison is.
 - **Budget card per arm:** the estimated column filled in now, from the
   rules of thumb in docs/COMPUTE.md section 7; evaluation cost included.
 - **Controls:** baseline, anchors, A/A check if the instrument changed.
-- **Data:** dataset manifest ID and hash.
+- **Data:** recipe ID and hash, and the lots it draws on (data/README.md).
 - **Evaluation assets:** opening suite version and hash (INV-8).
 - **Seeds:** how many per arm, which ones.
 

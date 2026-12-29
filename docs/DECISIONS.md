@@ -22,6 +22,9 @@ Read this table before recording any decision. One row per entry; the
 | D-009 | The compute budget is a profile of axes with a budget card; estimate first, then measure | project | accepted |
 | D-010 | No `macmon` on the laptop; Mac metrics from built-in commands only (narrows D-006) | project | accepted |
 | D-011 | `lessons/` records collaboration, surprises and lessons, under honesty rules; updated at hand-off | project | accepted |
+| D-012 | Training data is a factor: typed immutable lots, immutable recipes, lineage stored with the model, factor diff | project | accepted |
+| D-013 | Lessons are one short file each; collaboration is told as short scenes; surprises fold into lessons (narrows D-011) | project | accepted |
+| D-014 | Work directly on `main`; agents commit on their own when work is done and green | project | accepted |
 
 Status values: `accepted`, `provisional` (in force; revisit at the stated
 point), `superseded by D-nnn`.
@@ -278,3 +281,57 @@ Append-only below this line. Keep entries short.
   one hand-off step; the surprises log is the "learn" step of INV-12; entries
   cite evidence as INV-2 requires. Adds a duty to every session, which L-005
   in that same folder flags as a risk. No conflict.
+
+## D-012 — Training data is a factor of the experiment
+
+- **Date:** 2026-12-29 · **By:** owner (stated in chat); structure worded by
+  agent
+- **Decision:** data is split into typed, immutable **lots** (human games,
+  engine games, self-play, distillation, endgames, tactics). A training set
+  is an immutable **recipe** over lots. Models are trained only from recipes;
+  the recipe and lot hashes are stored with every run and checkpoint. Every
+  comparison declares which factors change and which are held equal, and the
+  compare tool checks the actual difference against the declaration. Details
+  in [data/README.md](../data/README.md) and
+  [MONITORING.md](MONITORING.md) section 4.
+- **Why:** without it a difference between two models cannot be attributed —
+  it might be the design, or it might be the data.
+- **Rejected:** one manifest per dataset with no lot/recipe split (a new mix
+  of the same sources would look like unrelated data); storing lots as
+  model-specific tensors (two architectures could then never share a lot).
+- **Consistency:** makes "dataset held equal" in D-009 precise (same recipe
+  hash) and extends the provenance INV-6 already requires, without changing
+  its text; lots are stored as D-008 lays out, manifests in ordinary git.
+  Self-play models cannot share a recipe: there the data budget and
+  generation rule are held equal instead, as D-009's tier definition already
+  allows. Q-003 (which sources to use) stays open. No registered result
+  exists, so nothing loses comparability. No conflict.
+
+## D-013 — Lessons: one short file each, and a story
+
+- **Date:** 2026-12-29 · **By:** owner (stated in chat)
+- **Decision:** each lesson is its own short file — situation, problem, what
+  we did, result, lesson. The collaboration record is written as short
+  scenes a reader outside the project can follow. The separate surprises log
+  is gone: a surprise is written as a lesson. Narrows D-011, whose honesty
+  rules and hand-off duty stay in force.
+- **Why:** the owner wants content that is short, clear and readable by
+  others.
+- **Consistency:** D-011's three logs become lesson files plus one story;
+  the earlier entries were rewritten into the new form on the same day they
+  were written, with their content and their verdicts kept. INV-12's "learn"
+  step now points at a lesson file. Answers the risk raised in L-005 by
+  making this folder lighter. No conflict.
+
+## D-014 — Work on main, commit when done
+
+- **Date:** 2026-12-29 · **By:** owner (stated in chat)
+- **Decision:** agents work directly on `main`, create no feature branches,
+  and commit on their own initiative once a piece of work is finished and
+  tests and lint pass. Pushing is not covered and still waits for the owner.
+- **Why:** a solo lab; branches and asking before each commit were friction.
+- **Consistency:** refines the commit convention of D-001's operating model.
+  INV-6 still requires a clean tree for a registered run, which frequent
+  commits make easier. Concurrent sessions now share one branch, so L-003
+  (re-read before appending, and before committing) matters more. No
+  conflict.

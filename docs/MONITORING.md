@@ -39,12 +39,18 @@ benchmarks alike:
 
 ```
 runs/<run_id>/
-  run.json        provenance (INV-6), status, links to baseline and experiment
+  run.json        provenance (INV-6), the run's factors, status, links to baseline and experiment
   metrics.jsonl   one record per line: name, value, step, wall_time
   events.jsonl    discrete events: eval, checkpoint, anomaly, pre-emption
   summary.json    headline metrics with uncertainty and n; the comparison input
   profile/        profiler output, only for profiled runs
 ```
+
+**Factors.** `run.json` lists everything that could explain a difference
+between two runs, each as an ID or hash: code commit, model config, training
+config, data recipe (with every lot hash and the input encoding version),
+seeds, budget tier, search and inference settings, precision and device,
+evaluation assets. Two runs are compared by diffing these.
 
 `runs/` is git-ignored and may live on Colab. Therefore `run.json` and
 `summary.json` of every registered run are copied into the experiment's
@@ -157,9 +163,13 @@ The loop every change goes through, whether it is a new architecture or a
 one-line speed-up. This is what lets an agent improve the system without
 fooling itself.
 
-1. **Baseline.** Name the run the change is compared with: same budget tier,
-   same evaluation assets, same hardware. The current baseline per tier is
-   listed in [STATE.md](STATE.md).
+1. **Baseline and factor diff.** Name the run the change is compared with;
+   the current baseline per tier is listed in [STATE.md](STATE.md). State
+   which factors are meant to differ and which are held equal. After the
+   run, the compare tool diffs the two factor lists: the actual diff must
+   equal the declared one. Any undeclared difference — a different data
+   recipe, another seed rule, a newer commit — is a confound, and the result
+   cannot be attributed to the change until it is removed.
 2. **Predict.** Before measuring, write in the plan: the primary metric and
    the predicted change with its reasoning; the smallest effect that would
    matter; and the **guardrails** — metrics that must not get worse, each
@@ -186,7 +196,7 @@ fooling itself.
 7. **Learn.** A result outside the predicted interval is a surprise, and a
    surprise is explained before anything is built on it: the model of the
    system was wrong somewhere. It is logged in
-   [lessons/SURPRISES.md](../lessons/SURPRISES.md). Predictions and outcomes accumulate in the
+   [lessons/](../lessons/README.md) as a lesson. Predictions and outcomes accumulate in the
    registry so calibration over time is visible.
 
 ## 5. Uncertainty by kind of metric

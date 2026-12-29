@@ -44,6 +44,11 @@ depth 3 = 79,666, depth 4 = 3,290,240.
 | Budget tier | A named set of caps on the budget axes at which models are compared. |
 | Budget card | A model's cost on every axis, as estimated beforehand and as measured. |
 | Evaluation (network) | One forward pass of the model. A move may spend one or many. |
+| Lot | One immutable body of training data made in one way for one purpose; the owner's "data batch". "Batch" alone means a minibatch. |
+| Recipe | An immutable description of a training set: lots, shares, filters, order, sampling. What models share when they are "trained on the same data". |
+| Lineage | The recipe and lot hashes recorded with a model, saying exactly which data it saw. |
+| Factor | Anything that could explain a difference between two runs: code, model, training config, data recipe, seed, tier, evaluation assets. |
+| Confound | A factor that differs between two runs without having been declared. |
 | Yield (of a dataset) | The strength a fixed reference model reaches on it for a fixed training budget. |
 | Compute unit (CU) | Colab's billing currency. Bought with money, burned per hour at a rate set by the runtime's GPU. Not a measure of computation. |
 | Utilization | Achieved FLOP/s divided by the device's measured ceiling. Not the "GPU utilization" a system monitor shows. |
