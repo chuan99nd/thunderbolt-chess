@@ -64,6 +64,14 @@ and the same for weights derived from it. Whether a model trained on its
 labels counts as derived is not stated. The owner approved a pilot lot; the
 question itself stays open until the pilot is read.
 
+The pilot, LOT-001 (its manifest has the detail): 10,000 games at 10,000
+nodes per move gave 1.63 M labelled positions for 2.9 CPU-hours on the
+laptop, 22 minutes on 8 processes: 6.4 ms per label, so 10 M labels would
+cost about 18 CPU-hours. Games averaged 172 plies, well above the 100
+assumed in COMPUTE.md section 7; 4.2% of positions are duplicates; 47% of
+labels lie within 100 centipawns of level. What the pilot does not show is
+its yield: no model has been trained on it.
+
 ### Q-004 — Ruleset
 
 Resolved → D-020: the game ends as Fairy-Stockfish rules it. Perpetual

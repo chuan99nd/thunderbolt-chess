@@ -1,0 +1,74 @@
+id: LOT-001-pikafish-pilot
+kind: games-engine
+purpose: train
+source: 'Pikafish 2026-09-06 playing itself, official release https://github.com/official-pikafish/Pikafish/releases/tag/Pikafish-2026-09-06
+  (archive SHA-256 41952bbfe2520faceb5902c69e6ab4845cc999841d2b49a95cc1be7867a25e5b). Program GPL-3.0;
+  network under NNUE-License.md: legal use only, no commercial use without permission.'
+teacher: Pikafish 2026-09-06, 10,000 nodes per move, 1 thread, 16 MB hash, cleared per game
+leakage_check: data/eval is empty on 2026-12-29; the opening suite must be built to exclude this lot
+notes: 'Pilot. Each game opens with 8 uniformly random plies (9 in odd-numbered games), so early positions
+  are often unbalanced. Results are those of our rules engine: perpetual chase is scored as a draw by
+  repetition (D-020), and games of 300 plies are adjudicated drawn.'
+unit: game
+schema: games-v1
+labels:
+  move: the engine's move
+  ply.value: its score, int16, -32768 = none
+generated_by:
+  command: scripts/generate_engine_games.py data/manifests/configs/LOT-001-pikafish-pilot.yaml data
+  commit: 762380fbd8d353a0610ba1828a6155f9f8bb2932
+  exploratory: false
+  engine_identity: Pikafish 2026-09-06
+  config:
+    engine:
+    - .tools/pikafish-2026-09-06/Pikafish-MacOS-universal
+    nodes: 10000
+    games: 10000
+    seed: 20261229
+    random_plies: 8
+    max_plies: 300
+    workers: 8
+    engine_options:
+      Threads: 1
+      Hash: 16
+      EvalFile: .tools/pikafish-2026-09-06/pikafish.nnue
+counts:
+  games: 10000
+  positions: 1716219
+  unique_positions: 1644278
+  labelled_positions: 1631219
+quality:
+  outcomes:
+    DRAW: 3895
+    RED_WINS: 3218
+    BLACK_WINS: 2887
+  reasons:
+    REPETITION: 1062
+    MOVE_LIMIT: 1832
+    CHECKMATE: 5148
+    STALEMATE: 954
+    ADJUDICATED: 647
+    INSUFFICIENT_MATERIAL: 354
+    PERPETUAL_CHECK: 3
+  duplicate_rate: 0.0419
+cost:
+  cpu_hours: 2.887
+  wall_seconds: 1299.3
+  workers: 8
+files:
+- name: format.json
+  bytes: 162
+  sha256: ebda13d568b72a35513145e8927a60d11b3b8ddb879f7ced0aef5c56633fdab6
+- name: games.bin
+  bytes: 80000
+  sha256: 0f7b29152e959458075b75f998fd7d8846a3f2b47a2295cc6169827a5635c8ec
+- name: moves.bin
+  bytes: 3432438
+  sha256: a969889f9b9f79866d7a997c9169a4fe7964cca6b9fc6db738337d5f8a555f67
+- name: ply.value.bin
+  bytes: 3432438
+  sha256: 0e0c4658d2b0954fbbe8efc9e8a9d41b28e0c5368eb4ada9fd6aaa00738ec60c
+- name: starts.bin
+  bytes: 0
+  sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+content_hash: c011c2acfcd7d593f68531b8fbe73f5e6281019722d160addb7785f0a3f50dfc
