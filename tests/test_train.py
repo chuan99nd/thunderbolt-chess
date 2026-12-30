@@ -156,11 +156,14 @@ def test_tiled_attention_gives_the_gradient_of_the_plain_step(version) -> None:
 
 
 @pytest.mark.slow
-def test_the_control_can_fit_256_positions(version) -> None:
+@pytest.mark.parametrize("tiled", [False, True])
+def test_the_control_can_fit_256_positions(version, tiled) -> None:
     # A-030, INV-9: policy loss under 0.05 nats on a fixed batch
     device = "mps" if torch.backends.mps.is_available() else "cpu"
+    if tiled and device == "cpu":
+        pytest.skip("needs a Mac's GPU")
     config = train.Config(steps=600, batch_size=256, learning_rate=1e-3, warmup=20)
-    execution = train.Execution(device=device)
+    execution = train.Execution(device=device, tiled_attention=tiled)
     training = train.Training(version, batches(256, repeat=True), config, execution, seed=0)
     for _ in range(config.steps):
         metrics = training.step()

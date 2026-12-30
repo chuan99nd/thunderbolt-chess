@@ -11,7 +11,7 @@ from math import log, sqrt
 import numpy as np
 
 T95 = {3: 4.303, 5: 2.776, 6: 2.571, 8: 2.365, 10: 2.262}  # Student's t, S - 1 degrees
-GAMES, SIGMA_GAME, HOURS, MATCHES = 1000, 0.4, 1.77, 50_000
+GAMES, SIGMA_GAME, HOURS, MATCHES = 1000, 0.4, 1.52, 50_000
 
 
 def main() -> None:

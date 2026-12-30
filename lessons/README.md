@@ -29,6 +29,7 @@ outside the project can read it.
 | [L-016](L-016-faster-to-train-slower-to-play.md) | A change that trained faster would have played slower | measured, exploratory |
 | [L-017](L-017-an-explanation-is-not-a-limit.md) | "What is left cannot be gained" was an explanation, not a measurement | measured, exploratory |
 | [L-018](L-018-only-source-was-never-checked.md) | "The only source" was never checked against the machine | applied once |
+| [L-019](L-019-a-rested-gpu-is-slow.md) | Timed alone, a part looked twice as slow as it is | measured, exploratory |
 
 ## Writing a lesson
 

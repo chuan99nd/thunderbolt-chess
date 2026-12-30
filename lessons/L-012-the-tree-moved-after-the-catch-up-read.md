@@ -25,3 +25,9 @@ of the session; where sessions share a checkout, untracked files are the
 only notice.
 
 *2026-12-29 · caught by luck of command order, not by a rule · `tests/test_rating.py`*
+
+*2026-12-30, again: two sessions edited DECISIONS.md at once and both took
+D-044. A commit of the whole file carried the other session's unfinished
+entry, and went in although a test failed, because the command did not stop
+on it. Before committing a shared file, read its diff; chain the commit to
+the tests with `&&`. (`9359744`)*

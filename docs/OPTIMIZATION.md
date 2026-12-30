@@ -24,7 +24,11 @@ The general rules for judging a change are in
    way.
 7. **Measure the chosen setting afresh** against the reference. The best of
    several is partly luck.
-8. **Before writing that nothing is left**, split the largest part, forward
+8. **Do not trust a part timed alone.** The GPU raises its clock only under
+   steady load: the same product ran at 2.2 TFLOP/s on a rested GPU and 4.3
+   after three seconds of training. To learn what a part costs, take it out
+   of the whole job and see what is saved (section 7, L-019).
+9. **Before writing that nothing is left**, split the largest part, forward
    and backward apart, and compare each piece with the best rate seen on
    this machine for that kind of work. A piece far below it stays open
    (L-017).
@@ -79,6 +83,10 @@ Not candidates: float16 and bfloat16 change the arithmetic, and gave under
 | 2026-12-30 | the optimizer's update as one kernel (`fused`) | 1.01 | 1.004 [0.997, 1.023] | hold | dropped, code removed | `20261230T063745060548-benchmark-fffed24` |
 | 2026-12-30 | attention by `baddbmm` in place of PyTorch's own | 1.04, from timing attention alone | 1.041 [1.039, 1.044] | gradient holds; **playing is slower**: 10% (CPU) and 15% (GPU) for one position, 65% and 29% for 64 | dropped | exploratory, scratch script, no record |
 | 2026-12-30 | 256 per pass against the plain step, afresh | — | **1.272 [1.261, 1.300]** | hold; gradient error 2.1e-7 against 2.5e-7 plain | confirmed | `20261230T064220464628-benchmark-3ef6f68` |
+| 2026-12-30 | **own attention kernels** (`tiled_attention`, D-044) | 1.16 | 1.153 [1.147, 1.155] | hold; gradient error 1.9e-7; memory 2.2 → 1.1 GB; playing untouched | **kept**, as predicted | `20261230T071856920717-benchmark-9359744` |
+| 2026-12-30 | both against the plain step, afresh | — | **1.472 [1.469, 1.480]** | hold | confirmed | `20261230T071740518155-benchmark-9359744` |
+| 2026-12-30 | linear layers forward by `addmm` | — | 1.018 on the network's passes | gradient holds | dropped | exploratory, no record |
+| 2026-12-30 | own kernel for the weight gradient of linear layers | — | 1.001 on the network's passes | gradient holds | dropped | exploratory, no record |
 
 The ratio of a row is against what was kept before it. Runs are on the
 laptop, 12 to 24 blocks of 3 or 4 steps, about a minute each: they say
@@ -86,10 +94,12 @@ nothing about hours of heat (A-037).
 
 ## 5. Where it stands
 
-3,858 samples per second, 36.9% of the ceiling, from 3,004 and 28.7%. The
-loader waits 1% of a step, so the step is bound by the GPU.
+4,500–4,580 samples per second in two runs, 43–44% of the ceiling, from
+3,108 and 29.7%. The loader waits 1% of a step, so the step is bound by the
+GPU.
 
-What is left is mostly not matrix products. Timed alone (exploratory, 256 per
+*The rest of this section was written before the attention kernels; section
+7 has the later split.* What is left is mostly not matrix products. Timed alone (exploratory, 256 per
 pass, per 1,024 samples): attention 27 ms a layer, of which 13 are the
 90 × 90 table — scaling, softmax and two products; feed-forward 12;
 the two norms 4. Six layers of these add up to about 260 ms of a step of 266.
@@ -131,5 +141,29 @@ from the forward pass; every tile of the backward pass then recomputes its
 part of the table. It does nearly twice the products and is faster, because
 products are cheap here and memory is not.
 
-Not adopted: a kernel of our own is a second implementation of attention,
-which the owner decides (AGENTS.md, INV-10).
+The owner agreed to the attention kernels the same day (D-044). The
+milliseconds of single parts above come from short bursts and may be too
+high (section 1, step 8); the ratios are of the whole network.
+
+## 7. Linear layers, exploratory, 2026-12-30
+
+What the network's passes save when a part is left out, with the attention
+kernels on, out of 235 ms per 1,024 samples:
+
+| Left out | Saves, ms |
+| --- | --- |
+| linear layers: forward | 43 |
+| linear layers: gradient of the input | 38 |
+| linear layers: gradient of the weights | 38 |
+| linear layers: gradient of the biases | 9 |
+| linear layers, all of it | 121 |
+| layer norms | 20 |
+| GELU | 13 |
+
+Linear layers are half of what is left, and run at about 3.6 TFLOP/s, 66% of
+the ceiling, biases included. PyTorch's weight gradient alone reaches 4.3 on
+a busy GPU, more than our kernel for it (3.8), which had looked twice as fast
+when timed on a rested one. Two attempts gained under 3%.
+
+Open: the forward pass is the slowest of the three products. If all three
+ran at 4.3 the step would gain roughly a tenth; no way to get there is known.

@@ -70,7 +70,7 @@ The agent predicts H1 false and H2 true (section 5).
   | batch size, steps | 1,024 × 24,000 = 24.6 M samples, about 4 passes over the training split |
   | gradient clipping | global norm 1.0 |
   | precision, dropout | float32; none |
-  | execution | 256 samples per pass, four passes added into each step's gradient ([OPTIMIZATION.md](../../docs/OPTIMIZATION.md)) |
+  | execution | 256 samples per pass, four passes added into each step's gradient; attention by our kernels (D-044; [OPTIMIZATION.md](../../docs/OPTIMIZATION.md)) |
   | initialization | the framework's defaults for each layer type |
 
 - **Tuning (proposed):** the peak learning rate is chosen for each
@@ -92,7 +92,7 @@ The agent predicts H1 false and H2 true (section 5).
   | ms per move on the laptop; peak memory | not estimated before the first measurement |
   | samples seen; training FLOPs | 24.6 M; `3 × 0.17e9 × 24.6e6` ≈ 1.3e16 per run |
   | tuning overhead | 3 runs of 1/8 length ≈ 0.5e16 |
-  | training hours, compute units, VND | about 1.8 h per run on the laptop at the measured 3,858 samples per second, 2.0 TFLOP/s; 0; 0 |
+  | training hours, compute units, VND | about 1.5 h per run on the laptop at the measured 4,502 samples per second, 2.4 TFLOP/s; 0; 0 |
   | dataset; generation CPU-hours; prior knowledge | LOT-002; 18.4; Pikafish at 20,000 nodes (move played and game result only) |
 
 - **Controls:** the plain arm is the baseline. A uniform-random mover
@@ -110,11 +110,11 @@ The agent predicts H1 false and H2 true (section 5).
 
   | Seeds per arm | Training hours | Chance to see a 20 Elo gain, `tau` = 5 / 10 | Half-width of the interval, Elo |
   | --- | --- | --- | --- |
-  | **3** | **12** | **40% / 23%** | **25 / 37** |
-  | 5 | 19 | 84% / 53% | 13 / 19 |
-  | 6 | 23 | 93% / 66% | 11 / 17 |
-  | 8 | 30 | 99% / 83% | 9 / 13 |
-  | 10 | 37 | 100% / 92% | 8 / 12 |
+  | **3** | **10** | **40% / 23%** | **25 / 37** |
+  | 5 | 16 | 84% / 53% | 13 / 19 |
+  | 6 | 19 | 93% / 66% | 11 / 17 |
+  | 8 | 25 | 99% / 83% | 9 / 13 |
+  | 10 | 32 | 100% / 92% | 8 / 12 |
 
   Three seeds miss a true gain of 20 Elo more often than they see it. The
   owner took that for a first pass; section 4 says how seeds may be added.
@@ -238,7 +238,7 @@ how many seeds a later arm needs.
 ## 7. Cost
 
 - **Laptop time (proposed):** 6 runs and two sweeps of 3/8 run each, 6.75
-  run-lengths × 1.77 h ≈ **12 hours** of training at the measured 3,858
+  run-lengths × 1.52 h ≈ **10 hours** of training at the measured 4,502
   samples per second ([OPTIMIZATION.md](../../docs/OPTIMIZATION.md)); two nights. Scoring
   100,000 positions every 500 steps is not in it: about 7% more. The first estimate, 110
   hours for 6 runs, rested on an assumed rate 8 times too low (A-002).
