@@ -81,7 +81,9 @@ def main() -> None:
     factors = dict.fromkeys(monitor.FACTORS) | {"model_config": CONTROL, "data_recipe": RECIPE}
     runs = {name: execution(name, args.device) for name in args.variants}
     raw = next(recipe.batches("train", CONFIG.batch_size, 0))
-    exact = gradient(version, raw, train.Execution(), torch.float64)
+    exact, again = (gradient(version, raw, train.Execution(), torch.float64) for _ in range(2))
+    if not torch.equal(exact, again):
+        raise RuntimeError("the reference gradient came out differently twice")
 
     def error(run: train.Execution) -> float:
         found = gradient(version, raw, run, torch.float32)

@@ -130,7 +130,7 @@ optimization work looks first.
 | GPU ceiling, float32 | 5.47 TFLOP/s (A-031, 2026-12-30) |
 | GPU memory bandwidth | 226 GB/s (A-032, 2026-12-30) |
 | CPU ceiling, float32 | 2.97 TFLOP/s (A-033, 2026-12-30) |
-| Training the control, effective | 2.4 TFLOP/s, 43% of the GPU's ceiling ([OPTIMIZATION.md](OPTIMIZATION.md), 2026-12-30); 1.59 before (A-002) |
+| Training the control, effective | 2.5 TFLOP/s, 45% of the GPU's ceiling ([OPTIMIZATION.md](OPTIMIZATION.md), 2026-12-30); 1.59 before (A-002) |
 | Monitoring tools | macOS built-ins, no sudo (checked 2026-12-29); what is and is not measured: D-010 |
 
 Intervals, commands and run IDs are in [ASSUMPTIONS.md](ASSUMPTIONS.md).

@@ -89,7 +89,9 @@ Not candidates: float16 and bfloat16 change the arithmetic, and gave under
 | 2026-12-30 | both against the plain step, afresh | — | **1.472 [1.469, 1.480]** | hold | confirmed | `20261230T071740518155-benchmark-9359744` |
 | 2026-12-30 | linear layers forward by `addmm` | — | 1.018 on the network's passes | gradient holds | dropped | exploratory, no record |
 | 2026-12-30 | own kernel for the weight gradient of linear layers | — | 1.001 on the network's passes | gradient holds | dropped | exploratory, no record |
-| 2026-12-30 | linear layers that move less memory (step 5), as first built | 1.045 | 1.034 [1.033, 1.036] | hold; gradient error 2.0e-7; memory 1.1 GB | below the prediction, explained and corrected in step 6 | `20261230T074811304532-benchmark-126733d` |
+| 2026-12-30 | linear layers that move less memory (step 5), as first built | 1.045 | 1.034 [1.033, 1.036] | hold; gradient error 2.0e-7; memory 1.1 GB | below the prediction, explained and corrected in step 6. Five pairs of separate processes, measured first, gave 1.033 [1.015, 1.051]: too wide to decide | `20261230T074811304532-benchmark-126733d` |
+| 2026-12-30 | **the same with its own backward pass** (step 6), against the version before step 5 | 1.05 | 1.055 [1.053, 1.056] | hold; gradient error 2.0e-7 (below); memory 1.1 GB; playing untouched | **kept**, as predicted | `20261230T075144764813-benchmark-6892935` |
+| 2026-12-30 | everything kept, against the plain step, afresh | — | **1.553 [1.549, 1.557]** | hold | confirmed | `20261230T075248451276-benchmark-6892935` |
 
 The ratio of a row is against what was kept before it. Runs are on the
 laptop, 12 to 24 blocks of 3 or 4 steps, about a minute each: they say
@@ -97,8 +99,8 @@ nothing about hours of heat (A-037).
 
 ## 5. Where it stands
 
-4,500–4,580 samples per second in two runs, 43–44% of the ceiling, from
-3,108 and 29.7%. The loader waits 1% of a step, so the step is bound by the
+About 4,750 samples per second in two runs, 45% of the ceiling, from 3,068
+and 29.3%. The loader waits 1% of a step, so the step is bound by the
 GPU.
 
 *The rest of this section was written before the attention kernels; section
@@ -116,6 +118,17 @@ Why 256 is faster than 512 is **not known**. The linear layers gain most
 arrays would do that (`UNVERIFIED`). So the best size is a property of this
 model on this machine: another width, GPU or PyTorch version needs step 1
 again.
+
+**One reading not explained.** Run `20261230T075248451276-benchmark-6892935` recorded a gradient error of 1.2e-4 for all three variants, the
+plain one included, so the double-precision reference was off and not the
+variants. Recomputed 29 times, in 20 processes, the reference was the same to
+the last bit and the errors were 2.5e-7 (plain) and 2.0e-7 (kept). The cause
+is unknown. The script now computes the reference twice and stops if the two
+differ.
+
+**A GPU gradient is not repeatable to the last bit**, PyTorch's own included:
+36 repeats of one batch gave 36 results, some 1e-7 apart. Two trainings with
+the same seed are therefore near, not equal.
 
 ## 6. Second round, exploratory, 2026-12-30
 
