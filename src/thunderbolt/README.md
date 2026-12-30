@@ -22,7 +22,7 @@ otherwise.
 | `hashing` | file hashes for manifests | 1, built |
 | `rating` | Elo and its interval for a two-player match, sample-size calculation (D-027); round-robin fit not built | 1, built for two players |
 | `train` | one training step: legal-move loss, optimizer, schedule; what is computed (`Config`) apart from how (`Execution`, [rules](../../docs/OPTIMIZATION.md)); checkpoints, validation and loss history not built | 1, step built |
-| `metal_attention` | attention for training on a Mac's GPU without its table in memory; PyTorch's is the default and the reference (D-044) | 1, built |
+| `metal_attention` | attention and linear layers for training on a Mac's GPU that move less memory, put into a network while it trains; PyTorch's are the default and the reference (D-044) | 1, built |
 | `compute` | parameters and FLOPs of a network, per block; benchmarking not built | 1, counter built |
 | `policy_player` | a network as an arena player: best legal move, one evaluation, no search | 2, built |
 | `dashboard` | the owner's view: a web server over the checkout that writes nothing; play against any arena player (D-038) | 1, built in part |

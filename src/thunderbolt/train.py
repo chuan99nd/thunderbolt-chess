@@ -20,8 +20,7 @@ import numpy as np
 import torch
 from torch.nn import functional as F
 
-from thunderbolt import models, rules
-from thunderbolt.metal_attention import TiledAttention
+from thunderbolt import metal_attention, models, rules
 
 NO_MOVE = 65535
 
@@ -52,7 +51,7 @@ class Execution:
 
     device: str = "cpu"
     micro_batch: int | None = None  # samples per pass; their gradients add up to the batch's
-    tiled_attention: bool = False  # our kernels in place of PyTorch's, on a Mac's GPU (D-044)
+    tiled_attention: bool = False  # layers of `metal_attention`, on a Mac's GPU (D-044)
 
 
 @dataclass(frozen=True)
@@ -105,7 +104,7 @@ def accumulate(
     """Adds the gradient of the batch's mean loss; returns the mean policy and value losses."""
     size, policy_sum, value_sum = len(batch.result), 0.0, 0.0
     micro = execution.micro_batch or size
-    with TiledAttention() if execution.tiled_attention else nullcontext():
+    with metal_attention.fast_layers(network) if execution.tiled_attention else nullcontext():
         for start in range(0, size, micro):
             part = batch.part(start, start + micro, execution.device)
             policy, value = losses(network, part)
@@ -127,6 +126,8 @@ class Training:
     ) -> None:
         self.config, self.execution, self.step_count = config, execution, 0
         self.network = version.build(seed).to(execution.device).train()
+        if execution.tiled_attention:
+            metal_attention.check(self.network)
         matrices = {
             id(module.weight)
             for module in self.network.modules()

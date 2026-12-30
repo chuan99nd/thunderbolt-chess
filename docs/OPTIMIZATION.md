@@ -66,6 +66,7 @@ what was kept before it.
 | 3 | `fused=True` | 1.01, dropped | the update touches 0.84 M numbers; the step reads 1,024 samples through six layers |
 
 | 4 | `tiled_attention=1` (D-044), beside 256 per pass | 1.16 | 1.17–1.19 on the network's passes alone (section 6); loader and optimizer are not sped up |
+| 5 | linear layers that move less memory, under the same `tiled_attention` setting: query, key and value as one product that the attention kernel reads where it lies, and weights read in memory order | 1.045 | 1.053–1.057 on the network's passes alone (section 8). Judged as one change: they add no setting, and the second alone gave 1.02 |
 
 Not candidates: float16 and bfloat16 change the arithmetic, and gave under
 10% in the exploratory table of [COMPUTE.md](COMPUTE.md) section 4.
@@ -167,3 +168,42 @@ when timed on a rested one. Two attempts gained under 3%.
 
 Open: the forward pass is the slowest of the three products. If all three
 ran at 4.3 the step would gain roughly a tenth; no way to get there is known.
+
+## 8. Linear layers again, exploratory, 2026-12-30
+
+Products timed on a GPU kept busy, in TFLOP/s, for 23,040 rows (256 samples):
+
+| Product | 128 → 128 | 128 → 256 | 256 → 128 | 128 → 384 |
+| --- | --- | --- | --- | --- |
+| forward, `F.linear` | 3.4 | 3.8 | 4.0 | 4.0 |
+| the same without bias | 3.8 | 4.2 | 4.3 | 4.3 |
+| the same, weight transposed beforehand | 4.3 | 4.7 | 4.8 | 4.9 |
+| gradient of the input | 4.3 | 4.8 | 4.7 | 5.0 |
+| gradient of the weights | 3.9 | 4.3 | 4.3 | 4.6 |
+| the same and of the biases | 3.3 | 3.4 | 3.8 | 3.6 |
+
+So the forward product, the slowest in section 7, loses its time in two
+places: it reads the weight against its order in memory, and adds the bias in
+a pass of its own. Wider products run faster, which favours one product for
+query, key and value.
+
+On the network's passes, against the attention kernels of D-044:
+
+| Tried | Ratio | Finding |
+| --- | --- | --- |
+| `PYTORCH_MPS_PREFER_METAL=1` | 0.33 | no |
+| `PYTORCH_MPS_FAST_MATH=1` | 1.00–1.02 | nothing |
+| weights read in order, by `addmm` | 1.019 | |
+| query, key, value as one product | 1.031–1.036 | |
+| **both** | **1.053–1.057** | step 5 above |
+| both, own kernels for forward and weight gradients | 1.070–1.085 | about 3% more |
+| both, own kernels, GELU inside the products | 1.141 | |
+| the same, and layer norm as one kernel each way | 1.167 | |
+
+The projection as one product was not put into the model's code: playing one
+position on the CPU would take 11% longer (1.108 [1.102, 1.116]), though the
+GPU would gain 5–11%. It is put in while training only.
+
+A kernel of 32 × 32 blocks ran ten times slower until its loops were unrolled
+by a pragma: the arrays of tiles had gone to memory. A kernel that is
+unexpectedly slow is checked for that first.
