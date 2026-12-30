@@ -1,0 +1,48 @@
+{
+  "experiment": "EXP-001",
+  "date": "2026-12-30",
+  "runs": [
+    "20261230T083851118943-train-766afe4",
+    "20261230T085032000317-train-766afe4",
+    "20261230T090216534758-train-766afe4",
+    "20261230T091401868878-train-766afe4"
+  ],
+  "environment": {
+    "cpu": "Apple M4 Pro",
+    "memory_bytes": 25769803776,
+    "os": "24.3.0",
+    "torch": "2.16.0",
+    "device": "mps",
+    "precision": "float32",
+    "power": "mains"
+  },
+  "samples_per_second_median_of_each_run": [
+    4812,
+    4714,
+    4817,
+    4825
+  ],
+  "data_wait_share_median": 0.0123,
+  "data_wait_share_max": 0.0134,
+  "scoring_share_of_wall_clock": [
+    0.061,
+    0.061,
+    0.06,
+    0.061
+  ],
+  "compute_share_of_step": 0.985,
+  "gpu_memory_gb": 1.11,
+  "swap_mb": {
+    "before": 324,
+    "after": 324
+  },
+  "thermal_warnings": 0,
+  "utilization_of_gpu_ceiling": 0.451,
+  "projection": {
+    "hours_per_run": 1.54,
+    "hours_six_runs": 9.3,
+    "compute_units": 0,
+    "vnd": 0
+  },
+  "verdict": "go"
+}

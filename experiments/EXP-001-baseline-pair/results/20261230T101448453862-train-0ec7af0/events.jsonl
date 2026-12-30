@@ -1,0 +1,10 @@
+{"event": "checkpoint", "wall_time": 1798625735.200782, "step": 187}
+{"event": "checkpoint", "wall_time": 1798625775.098363, "step": 375}
+{"event": "saving", "wall_time": 1798625808.612201, "step": 500}
+{"event": "checkpoint", "wall_time": 1798625861.993223, "step": 750}
+{"event": "saving", "wall_time": 1798625921.979722, "step": 1000}
+{"event": "checkpoint", "wall_time": 1798626039.274038, "step": 1500}
+{"event": "saving", "wall_time": 1798626039.274376, "step": 1500}
+{"event": "saving", "wall_time": 1798626158.93873, "step": 2000}
+{"event": "saving", "wall_time": 1798626278.215328, "step": 2500}
+{"event": "checkpoint", "wall_time": 1798626397.801314, "step": 3000}

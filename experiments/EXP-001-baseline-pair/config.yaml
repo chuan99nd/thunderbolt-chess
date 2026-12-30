@@ -4,10 +4,10 @@ model: board-transformer/1.0.0
 arms:
   plain:
     recipe: REC-001@764ebd6b8e5a
-    learning_rate: null  # set from the tuning runs, before any seed other than 0
+    learning_rate: 0.003  # from the tuning runs (plan.md section 3)
   mirror:
     recipe: REC-002@d26f3d2e59e4
-    learning_rate: null
+    learning_rate: 0.003
 training:
   steps: 24000
   batch_size: 1024
@@ -28,5 +28,5 @@ scoring:
 tuning:  # scripts/train.py ... --seed 0 --rate R --steps 3000
   seed: 0
   steps: 3000
-  rates: [0.0003, 0.001, 0.003]
+  rates: [0.0003, 0.001, 0.003, 0.01]
 seeds: [1, 2, 3]

@@ -5,7 +5,8 @@
   2026-12-30, before any run: cost from a measured rate and an analysis
   that carries the variance between seeds (D-042); 3 seeds, by the owner,
   and the faster step (D-043)
-- **Plan committed at:** (commit hash, filled in right after committing this file)
+- **Plan committed at:** `2127bac` first; the version in force is the one at
+  the commit that the six training runs record
 - **Status of this plan:** in force for the trainings since 2026-12-30,
   when the owner said to train the models by it. That accepts the training
   config, the tuning and the cost. The matches and the extension of section
@@ -82,6 +83,23 @@ The agent predicts H1 false and H2 true (section 5).
   and A-020 is not needed. If a winner is at an edge of the range, the
   range is extended once for both arms. These
   runs are tuning overhead and are not results.
+
+  *Done 2026-12-30, before any run with another seed.* 3e-3 was at the edge
+  for both arms, so 1e-2 was added. **Both arms use 3e-3.** Policy loss on
+  validation, with its 95% interval over games:
+
+  | Peak rate | plain | mirrored |
+  | --- | --- | --- |
+  | 3e-4 | 2.606 [2.591, 2.620] | 2.605 [2.591, 2.620] |
+  | 1e-3 | 2.432 [2.417, 2.447] | 2.420 [2.405, 2.436] |
+  | **3e-3** | **2.329 [2.314, 2.345]** | **2.308 [2.293, 2.323]** |
+  | 1e-2 | 2.518 [2.504, 2.534] | 2.488 [2.473, 2.502] |
+
+  One seed each, on an eighth of the length: the best rate of the full
+  length may be another. The first run at 1e-2 failed on a defect of our
+  kernels and was repeated once that was corrected
+  ([OPTIMIZATION.md](../../docs/OPTIMIZATION.md) section 9). All nine
+  records are in `results/`.
 - **Budget card per arm (estimated):**
 
   | Field | Estimated |
@@ -279,8 +297,8 @@ Nothing here runs until every box is ticked. Most of it is not built.
       suite exists, built to exclude LOT-002 (INV-8)
 - [ ] every assumption H-001 and H-002 rest on holds
       ([HYPOTHESES.md](../../docs/HYPOTHESES.md), D-041)
-- [ ] each run is longer than an hour, so the efficiency gate has passed
-      on the laptop and its output is in `results/`
+- [x] each run is longer than an hour, so the efficiency gate has passed
+      on the laptop and its output is in `results/preflight/`
       ([MONITORING_PLAN.md](../../docs/MONITORING_PLAN.md) section 4)
 - [x] a toy run has given a measured rate, and the cost of section 7 is
       redone from it (2026-12-30)
