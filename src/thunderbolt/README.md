@@ -21,12 +21,12 @@ otherwise.
 | `model_store` | model versions and registered weights: manifests, immutable files, checking weights and their version's code on load ([contract](../../models/README.md)) | 1, built |
 | `hashing` | file hashes for manifests | 1, built |
 | `rating` | Elo and its interval for a two-player match, sample-size calculation (D-027); round-robin fit not built | 1, built for two players |
+| `train` | one training step: legal-move loss, optimizer, schedule; what is computed (`Config`) apart from how (`Execution`, [rules](../../docs/OPTIMIZATION.md)); checkpoints, validation and loss history not built | 1, step built |
 | `compute` | parameters and FLOPs of a network, per block; benchmarking not built | 1, counter built |
 | `policy_player` | a network as an arena player: best legal move, one evaluation, no search | 2, built |
 | `dashboard` | the owner's view: a web server over the checkout that writes nothing; play against any arena player (D-038) | 1, built in part |
 | [`data`](data/README.md) | lot generation, lot and recipe manifests, hash-verified loading, augmentation while reading, per-model encoding | 2; lots, recipes and augmentation built |
 | `models` | the one interface every model version is written against, and the loader that imports a version from [`models/`](../../models/README.md) by name (D-037). The definitions themselves are not here | 2, built |
-| `train` | the single training loop | 2 |
 
 ## Dependency direction
 

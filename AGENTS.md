@@ -35,7 +35,7 @@ Read on demand:
 | --- | --- |
 | question the goal or scope | [docs/VISION.md](docs/VISION.md) |
 | design, run or analyse an experiment | [docs/METHODOLOGY.md](docs/METHODOLOGY.md) |
-| change code that affects strength or speed, log or read metrics | [docs/MONITORING.md](docs/MONITORING.md) |
+| change code that affects strength or speed, log or read metrics | [docs/MONITORING.md](docs/MONITORING.md); speed alone: [docs/OPTIMIZATION.md](docs/OPTIMIZATION.md) |
 | build monitoring, or start a run over 1 hour or 10 compute units (pre-flight gate) | [docs/MONITORING_PLAN.md](docs/MONITORING_PLAN.md) |
 | count FLOPs, benchmark, or spend money | [docs/COMPUTE.md](docs/COMPUTE.md) |
 | design or change a model, a loss or an input encoding; plan an ablation | [docs/MODEL_DESIGN.md](docs/MODEL_DESIGN.md) |
