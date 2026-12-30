@@ -95,10 +95,18 @@ of 1.2.0); it holds for every other shared weight.
   check, which is every position with the mover in check once the turn is
   changed (663 of 8,192 validation positions, 8.1%). The owner chose to
   give the generator an option that accepts such a board; without the
-  option it refuses as before. On such a board the opponent's moves include
-  the capture of the mover's general, so the general's point is 1 in the
-  plane of the piece that gives check. The option gets its own known-answer
-  tests (INV-5). The counts of this version do not change.
+  option it refuses as before. The option gets its own known-answer tests
+  (INV-5). The counts of this version do not change.
+
+  *Corrected the same day, still before any code.* The first wording said
+  the general's point is always 1 in the plane of the piece that gives
+  check. That is wrong where the checking piece is pinned: taking the
+  general would uncover its own, so the move is not legal, and the
+  generator and the reference engine both leave it out (9 of 3,253
+  positions with a check, 0.28%). The planes stay what the first line says:
+  legal moves, nothing else. The general's point is 1 in the plane of each
+  checking piece that may legally take it. The agent's sentence was the
+  error, not the rules.
 - The network adds one term to the token embedding: a linear layer from the
   14 planes to width 128, without a bias, initialized to zero.
 - A position and its colour-swapped image still give the same input
