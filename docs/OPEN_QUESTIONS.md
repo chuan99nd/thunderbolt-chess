@@ -24,6 +24,7 @@ it alone.
 | Q-013 | Protocol for ablations: primary metric while Elo cannot be registered, arms and seeds the budget allows | agent proposes, owner confirms | before the first ablation plan |
 | Q-014 | Does training on the teacher's own positions leave the model weak in the positions its own play reaches? | agent proposes | before the first lot after LOT-002 |
 | Q-015 | Do gains measured without search hold once a search uses the network? | agent proposes | before a design is chosen for Phase 4 |
+| Q-016 | Does the learning rate that wins a short sweep also win a full training? | agent proposes | before the first arm after EXP-001 is tuned |
 
 ## Notes
 
@@ -195,3 +196,34 @@ per move. A search leans on the value output as well, so an arm that wins
 without search may gain nothing with it, or the reverse (`UNVERIFIED`).
 Possible check: replay the match of a winning arm against its baseline with
 the same search and the same number of evaluations per move on both sides.
+
+### Q-016 — A short sweep for a long training
+
+Every arm's peak learning rate is chosen on runs of 3,000 steps, an eighth
+of a training, with the schedule compressed to that length. Nothing
+guarantees that the winner is also best at 24,000 steps (asked by the owner,
+2026-12-30).
+
+**H-018.** The rate that wins the 3,000-step sweep gives, after 24,000
+steps, a policy loss on validation at most 0.02 nats above that of either
+neighbour on the grid. The claim is about loss, not Elo (A-010). 0.02 is what
+separated the plain and the mirrored arm in the sweep: a larger error than
+that could hide or invent the effects we look for.
+
+- **Prediction (INV-12), by the agent, `UNVERIFIED`:** it holds, with a
+  chance of about 85%. 3e-3 stays ahead of 1e-3, but its lead falls from 0.10
+  nats to under 0.05.
+- **Cheap look first,** about 45 minutes, exploratory: the same four rates at
+  375, 750 and 1,500 steps, plain arm, seed 0. Would a sweep an eighth as
+  long have picked what 3,000 steps picked, and does the best rate fall as
+  runs grow longer?
+- **The test,** about 3 hours per seed: the plain arm at 1e-3 and at 1e-2 for
+  24,000 steps, each paired with the EXP-001 run of the same seed at 3e-3.
+  How many seeds it needs follows from A-044 and is set in its plan.
+- **Verdict:** with `d` the loss at 3e-3 minus the loss at a neighbour, and
+  its 95% interval over seeds: supported if the upper end is below 0.02 for
+  both neighbours, refuted if the lower end is above 0.02 for one, otherwise
+  undecided.
+- **What follows:** supported → arms go on being tuned at 3,000 steps.
+  Refuted → sweeps get longer or finer, and the rate of the control is
+  chosen again. EXP-001 compares its arms at one rate either way.

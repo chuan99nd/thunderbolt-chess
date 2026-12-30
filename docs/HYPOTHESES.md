@@ -43,6 +43,7 @@ A-016, A-017 and A-022. `—` in the last column means no test is planned.
 | H-011 | Move-sequence decoder against board transformer | [D-022](DECISIONS.md) | ELO, A-027 | — |
 | H-012 | NNUE with alpha-beta against the transformers | [D-022](DECISIONS.md) | ELO, A-028 | — |
 | H-013 | Gains measured without search carry over to play with search | [Q-015](OPEN_QUESTIONS.md) | ELO, A-029 | — |
+| H-018 | The learning rate picked by a short sweep, in a full training | [Q-016](OPEN_QUESTIONS.md) | A-018, A-044, A-045 | — |
 
 ## Arguments
 
@@ -82,3 +83,11 @@ From the assumptions to the hypothesis, and what is left if one is wrong.
   that a deep search outweighs a better single judgement. Also needs Q-010.
 - **H-013.** A search leans on the value output too (A-029), so an arm that
   improves only the policy may not carry over.
+- **H-018.** The highest rate a network bears depends on how sharply its
+  loss curves more than on how long it trains (a rule of thumb,
+  `UNVERIFIED`), and both lengths use one shape of schedule. In the sweep 3e-3 led at every scoring from step 500 on, in both
+  arms. So the ranking should carry over, if it is not luck of one seed
+  (A-045), if seeds differ by less than the margin (A-044), and if
+  validation shows learning and not memory (A-018). *Against it:* a short
+  run rewards the rate that falls fastest, and in a full training a lower
+  one has eight times as long to catch up.

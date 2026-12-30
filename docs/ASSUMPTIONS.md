@@ -106,6 +106,8 @@ follow from base quantities. One that does names them.
 | A-027 | A decoder trained on moves knows the board: a linear probe reads at least 99% of points correctly at ply 100 | probe on held-out games | `untested` | if it holds, the argument of H-011 loses force |
 | A-028 | An incremental NNUE evaluation costs at most 1/50 of the control's, in ms on the laptop | interleaved timing, one CPU thread each | `untested` | needs the NNUE family |
 | A-029 | With search, a value output replaced by a constant costs at least 50 Elo | same network, same evaluations per move | `untested` | needs a search |
+| A-044 | The control's final policy loss on validation varies between seeds with a standard deviation of at most 0.01 nats | the six trainings of EXP-001, variance pooled over the two arms (4 degrees of freedom); upper 95% bound ≤ 0.01, so the estimate must be 0.0042 or less | `untested` | written before the first of the six was finished |
+| A-045 | The learning-rate sweep repeats: with another seed it picks the same rate | plain arm at 1e-3, 3e-3 and 1e-2, 3,000 steps, seed 9; 3e-3 has the lowest policy loss on validation again | `untested` | about 36 minutes of the laptop. One seed so far; the two arms, which share it, agree on the order of all four rates |
 | A-030 | The training code can fit: loss on 256 fixed positions falls below 0.05 nats for the policy | the overfit test of INV-9 | `holds` | `tests/test_train.py`, slow test, plain and fast layers, 2026-12-30; one batch of 256, seed 0 |
 
 ## Compute
