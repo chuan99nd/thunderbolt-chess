@@ -129,7 +129,7 @@ function showModelRuns() {
   const runs = data.runs.filter((r) => r.kind === "train" && JSON.stringify(r.factors.model_config ?? "").includes(version.ref));
   const kept = data.models.filter((m) => m.model === version.ref);
   $("model-runs").innerHTML = (runs.length ? table([say`Run`, say`Experiment`, say`Status`, say`Started (UTC)`, say`Headline numbers`], runs.map((r) => [
-    esc(r.run_id), esc(r.experiment ?? "—"), esc(r.status), time(r.started),
+    runName(r) + runProgress(r), esc(r.experiment ?? "—"), runStatus(r), time(r.started),
     Object.entries(r.summary).map(([name, s]) => `${esc(name)}: ${measured(s)}`).join("<br>") || "—"])) + `<p><a href="#runs">${say`Compare their curves`}</a></p>`
     : `<div class="card">${say`<b>This model has not been trained yet.</b> Its runs will appear here with their settings and results: first loss and accuracy, then strength from matches.`}</div>`)
     + (kept.length ? `<h3>${say`Registered weights`}</h3>${table(["ID", "Step", say`Registered`], kept.map((m) => [esc(m.id), whole(m.step), esc(m.registered)]))}` : "");
@@ -434,14 +434,27 @@ const time = (t) => t ? t.slice(0, 16).replace("T", " ") : "—";
 const measured = (s) => `${s.value === null ? "—" : short(s.value)}${s.interval ? ` [${s.interval.map(short).join(", ")}]` : ""}, n = ${whole(s.n)}`;
 const nice = (v) => v === null || v === undefined ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v);
 
+const runName = (r) => esc(r.name ?? r.run_id);
+const lasting = (s) => s < 5400 ? say`${Math.max(1, Math.round(s / 60))} min` : say`${(s / 3600).toFixed(1)} h`;
+const runStatus = (r) => `${esc(r.status)}${r.debug ? ", debug" : r.exploratory ? `, ${say`exploratory`}` : ""}`;
+function runProgress(r) {
+  const p = r.progress;
+  if (!p) return "";
+  // it writes every few seconds, so minutes of silence mean that it was killed or the machine slept
+  const then = p.silent > 180 ? `<b>${say`⚠ nothing written for ${lasting(p.silent)}`}</b>`
+    : p.left === null ? "" : say`about ${lasting(p.left)} left`;
+  return `<br><progress value="${p.step}" max="${p.steps}" aria-label="${say`Progress`}"></progress> ${Math.floor(100 * p.step / p.steps)}%
+    <br><span class="note">${say`step ${whole(p.step)} of ${whole(p.steps)}`}${then && `, ${then}`}</span>`;
+}
+
 function showRuns() {
   const trained = data.runs.filter((r) => r.kind === "train");
   const empty = trained.length ? "" : `<div class="card">${say`<b>No training run yet.</b> Once one has started, tick it below to see its loss, accuracy, learning rate and speed against steps, beside any other run.`}</div>`;
   if (!data.runs.length) { $("run-list").innerHTML = empty; $("run-detail").innerHTML = ""; return; }
   $("run-list").innerHTML = `${empty}<div class="scroll"><table><tr><th>${say`Show`}</th><th>${say`Run`}</th><th>${say`Kind`}</th><th>${say`Experiment`}</th><th>${say`Status`}</th><th>${say`Started (UTC)`}</th><th>${say`Machine`}</th><th>${say`Record`}</th></tr>${
     data.runs.map((r) => `<tr><td><input type="checkbox" value="${esc(r.run_id)}" aria-label="${say`Show`} ${esc(r.run_id)}"${slots.has(r.run_id) ? " checked" : ""}></td>
-      <td>${slots.has(r.run_id) ? key(r.run_id) : ""}${esc(r.run_id)}</td><td>${esc(r.kind)}</td><td>${esc(r.experiment ?? "—")}</td>
-      <td>${esc(r.status)}${r.debug ? ", debug" : r.exploratory ? `, ${say`exploratory`}` : ""}</td><td>${time(r.started)}</td><td>${esc(r.hardware.cpu)}</td><td>${said(r.source)}</td></tr>`).join("")}</table></div>
+      <td>${slots.has(r.run_id) ? key(r.run_id) : ""}${r.name ? `<b>${runName(r)}</b><br><span class="note">${esc(r.run_id)}</span>` : esc(r.run_id)}${runProgress(r)}</td><td>${esc(r.kind)}</td><td>${esc(r.experiment ?? "—")}</td>
+      <td>${runStatus(r)}</td><td>${time(r.started)}</td><td>${esc(r.hardware.cpu)}</td><td>${said(r.source)}</td></tr>`).join("")}</table></div>
     <p class="note">${say`Published records are in git, under each experiment's results/. Local ones exist on this machine only until <code>scripts/publish_run.py</code> copies them there.`}</p>`;
 }
 const key = (id) => `<i class="key" style="background:var(--s${slots.get(id)})"></i>`;
@@ -464,7 +477,7 @@ async function showDetail() {
       curveCache.set(r.run_id, await get(`/api/curves?run=${r.run_id}`));
   }));
   if (turn !== drawing) return;
-  const heads = runs.map((r) => `<th>${key(r.run_id)}${esc(r.run_id)}</th>`).join("");
+  const heads = runs.map((r) => `<th>${key(r.run_id)}${runName(r)}</th>`).join("");
   const factors = Object.keys(runs[0].factors).map((name) => {
     const values = runs.map((r) => nice(r.factors[name])), differs = new Set(values).size > 1;
     return `<tr${differs ? ' class="differs"' : ""}><td>${esc(name)}${differs ? ` (${say`differs`})` : ""}</td>${values.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`;
@@ -477,7 +490,7 @@ async function showDetail() {
   const metrics = [...new Set(runs.flatMap((r) => Object.keys(curveCache.get(r.run_id))))].sort();
   $("run-detail").innerHTML = `
     <h3>${say`Curves`}</h3>
-    ${metrics.length ? `<p class="note">${runs.map((r) => `${key(r.run_id)}${esc(r.run_id)}`).join(" &nbsp; ")}</p><div class="two">${metrics.map((_, i) => `<figure class="card" data-chart="${i}"></figure>`).join("")}</div>` : `<p class="note">${say`These runs logged no metrics, or left them out of git.`}</p>`}
+    ${metrics.length ? `<p class="note">${runs.map((r) => `${key(r.run_id)}${runName(r)}`).join(" &nbsp; ")}</p><div class="two">${metrics.map((_, i) => `<figure class="card" data-chart="${i}"></figure>`).join("")}</div>` : `<p class="note">${say`These runs logged no metrics, or left them out of git.`}</p>`}
     <h3>${say`Headline numbers`}</h3><p class="note">${say`Brackets hold the 95% interval.`}</p>
     <div class="scroll"><table><tr><th>${say`Metric`}</th>${heads}</tr>${headline}</table></div>
     <h3>${say`Factors`}</h3><p class="note">${say`Two runs show the effect of a change only if that change is the one factor that differs.`}</p>
@@ -522,7 +535,7 @@ function lineChart(figure, name, runs) {
     });
     const at = x(rows[0][0][0]);
     cross.setAttribute("x1", at); cross.setAttribute("x2", at); cross.setAttribute("visibility", "visible");
-    showTip(rows.map(([p, id]) => `${key(id)}${say`<b>${short(p[1])}</b> at step ${whole(p[0])}`}`).join("<br>"), e.clientX, e.clientY);
+    showTip(rows.map(([p, id]) => `${key(id)}${rows.length > 1 ? `${runName(runs.find((r) => r.run_id === id))}: ` : ""}${say`<b>${short(p[1])}</b> at step ${whole(p[0])}`}`).join("<br>"), e.clientX, e.clientY);
   };
   svg.onpointerleave = () => { cross.setAttribute("visibility", "hidden"); tip.hidden = true; };
 }

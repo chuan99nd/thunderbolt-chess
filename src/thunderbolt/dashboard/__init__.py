@@ -14,10 +14,12 @@ import math
 import posixpath
 import re
 import threading
+import time
 from collections.abc import Iterable
 from functools import partial
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -157,6 +159,39 @@ def _finite(value: Any) -> Any:
     return value
 
 
+def _name(record: dict[str, Any]) -> str | None:
+    """What a training of an experiment makes, as models are named: ``plain-s1``.
+
+    A tuning run adds its peak learning rate, the thing it is there to try.
+    """
+    config = record["config"]
+    if record["kind"] != "train" or "arm" not in config:
+        return None
+    name = f"{config['arm']}-s{record['factors']['seeds'][0]}"
+    tuned = config.get("purpose") == "tuning"
+    return f"{name}, lr {config['training']['learning_rate']:g}" if tuned else name
+
+
+def _progress(folder: Path, record: dict[str, Any]) -> dict[str, Any] | None:
+    """How far a training still marked running is, from the samples it has written.
+
+    ``left`` is seconds at its average speed so far, scoring included and time
+    switched off not, and None before the first step; ``silent`` is seconds
+    since it last wrote. A killed process never marks its run as ended, so
+    silence is the only sign.
+    """
+    steps = record["config"].get("training", {}).get("steps")
+    if record["kind"] != "train" or record["status"] != "running" or not steps:
+        return None
+    samples = monitor.read_metrics(folder)
+    if not samples:
+        return {"step": 0, "steps": steps, "left": None, "silent": None}
+    times, step = [sample["wall_time"] for sample in samples], samples[-1]["step"]
+    worked = sum(b - a for a, b in pairwise(times) if b - a < 60)
+    left = worked / step * (steps - step) if step else None
+    return {"step": step, "steps": steps, "left": left, "silent": time.time() - times[-1]}
+
+
 def _run(source: str, folder: Path) -> dict[str, Any]:
     record = json.loads((folder / "run.json").read_text())
     summary = folder / "summary.json"
@@ -164,6 +199,8 @@ def _run(source: str, folder: Path) -> dict[str, Any]:
     keep += ("experiment", "baseline", "git", "factors", "hardware")
     return {name: record[name] for name in keep} | {
         "source": source,
+        "name": _name(record),
+        "progress": _progress(folder, record),
         "torch": record["versions"].get("torch"),
         "summary": json.loads(summary.read_text()) if summary.exists() else {},
     }
