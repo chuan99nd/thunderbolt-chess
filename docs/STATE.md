@@ -29,7 +29,9 @@ exit gate (the owner's review of vision and invariants) is still open
 2. Rules engine: implement perpetual chase and test it against the
    reference (D-020, L-009).
 3. The baseline pair is EXP-001 on REC-001 and REC-002: 3 seeds per arm, so 6 models (D-043), about
-   10 laptop hours. The owner said to train by the plan (2026-12-30): learning-rate tuning, then the six models. Matches wait for items 2 and 4.
+   10 laptop hours. The owner said to train by the plan (2026-12-30). Tuned: 3e-3 for both arms. **The six trainings run since 2026-12-30 17:29** at `8356aad`, about 9 hours, from the worktree `runs/worktree-exp-001`; log `runs/train-exp-001.log`.
+   If they stopped, go on with, in that worktree: `caffeinate -is .venv/bin/python scripts/train.py experiments/EXP-001-baseline-pair/config.yaml --all --runs ../../runs`.
+   Then publish the records and register `final.pt` of each. Matches wait for items 2 and 4.
 4. The frozen opening suite; the round-robin fit; a measured `sigma_game`.
 5. Rules engine speed: paused until a search exists (D-042).
 6. `monitor` steps M2–M8 ([MONITORING_PLAN.md](MONITORING_PLAN.md)); M7 is built in part.
@@ -55,6 +57,7 @@ repeated here.
 | Date | What | Evidence |
 | --- | --- | --- |
 | 2026-12-30 | Training step 55% faster than the plain one with the same gradient: about 4,750 samples/s, 45% of the GPU's ceiling (D-043, D-044, [OPTIMIZATION.md](OPTIMIZATION.md)) | run `20261230T075248451276-benchmark-6892935` |
+| 2026-12-30 | EXP-001 tuning, eight runs and one failed: 3e-3 gives the lowest validation policy loss in both arms (2.33 and 2.31 after 3,000 steps). A defect of our attention kernels found and corrected on the way ([OPTIMIZATION.md](OPTIMIZATION.md) section 9, L-021) | `experiments/EXP-001-baseline-pair/results/` |
 | 2026-12-30 | Training loop with checkpoints, scores on fixed positions and history (`scripts/train.py`); the whole chain, run to Elo, passed at toy scale in a temporary store | `tests/test_train.py`; a 200-step trial, not kept |
 | 2026-12-30 | Hypotheses and assumptions indexed ([HYPOTHESES.md](HYPOTHESES.md)), every assumption with a check and a criterion ([ASSUMPTIONS.md](ASSUMPTIONS.md)) (D-040, D-041) | `tests/test_repo_integrity.py` |
 | 2026-12-29 | Rules engine agrees with the reference on moves and game end, chase excepted | `uv run pytest` and `uv run pytest -m slow`, 2026-12-29 |

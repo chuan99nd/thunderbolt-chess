@@ -101,7 +101,7 @@ follow from base quantities. One that does names them.
 | ID | Statement | Check, and when it holds | State | Evidence and scope |
 | --- | --- | --- | --- | --- |
 | A-010 | Validation policy loss ranks models as Elo does ([METHODOLOGY.md](METHODOLOGY.md) section 6) | at least 8 models or checkpoints; lower bound of Spearman's correlation ≥ 0.8 | `untested` | needs trained models |
-| A-020 | The learning rate that is best for the plain arm of EXP-001 is best for the mirrored arm | the same three-value sweep on both arms picks the same value | `untested` | EXP-001 sweeps both arms: its result will show this, and does not need it |
+| A-020 | The learning rate that is best for the plain arm of EXP-001 is best for the mirrored arm | the same three-value sweep on both arms picks the same value | `holds` | both picked 3e-3, also with 1e-2 added; 3,000 steps, one seed; [EXP-001 plan](../experiments/EXP-001-baseline-pair/plan.md) section 3, 2026-12-30 |
 | A-025 | A block change published for chess helps here in the same direction | the published change with the largest claim, first; Elo interval above 0 | `untested` | |
 | A-027 | A decoder trained on moves knows the board: a linear probe reads at least 99% of points correctly at ply 100 | probe on held-out games | `untested` | if it holds, the argument of H-011 loses force |
 | A-028 | An incremental NNUE evaluation costs at most 1/50 of the control's, in ms on the laptop | interleaved timing, one CPU thread each | `untested` | needs the NNUE family |
