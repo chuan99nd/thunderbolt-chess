@@ -26,7 +26,7 @@ import markdown
 import numpy as np
 
 from thunderbolt import model_store, monitor
-from thunderbolt.dashboard import datasets, play
+from thunderbolt.dashboard import datasets, machine, play
 from thunderbolt.data.lots import GamesLot
 from thunderbolt.rules import Position, move_to_text
 
@@ -356,6 +356,8 @@ class _Handler(BaseHTTPRequestHandler):
             return "text/html", _document(self._repo, path.removeprefix("/doc/"))
         if path == "/api/snapshot":
             found: Any = snapshot(self._repo, self._runs)
+        elif path == "/api/machine":
+            found = machine.usage()
         elif path == "/api/curves":
             found = curves(run_folders(self._repo, self._runs)[query["run"]][1])
         elif path in ("/api/match", "/api/game"):

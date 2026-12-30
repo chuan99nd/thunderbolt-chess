@@ -28,6 +28,7 @@ outside the project can read it.
 | [L-015](L-015-time-the-whole-job.md) | The fault was assumed from a part; the whole job said otherwise | measured |
 | [L-016](L-016-faster-to-train-slower-to-play.md) | A change that trained faster would have played slower | measured, exploratory |
 | [L-017](L-017-an-explanation-is-not-a-limit.md) | "What is left cannot be gained" was an explanation, not a measurement | measured, exploratory |
+| [L-018](L-018-only-source-was-never-checked.md) | "The only source" was never checked against the machine | applied once |
 
 ## Writing a lesson
 

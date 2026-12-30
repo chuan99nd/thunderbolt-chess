@@ -17,7 +17,7 @@ not confirmed on our own machines is tagged `UNVERIFIED`.
 | Reading and comparing | a small CLI in `scripts/` over those files (list, show, compare, verdict) | no database, no server; JSON out for agents, tables for people |
 | Host metrics | `psutil` | CPU per core, memory, swap, disk and network I/O on both macOS and Linux |
 | NVIDIA metrics | NVML through `nvidia-ml-py`; `torch.cuda` peak-memory counters | the official low-overhead counters; no root needed |
-| Apple metrics | built-in commands only: `sysctl` memory-pressure level, `pmset -g therm`, `torch.mps` memory counters | no third-party tool on the laptop (D-010); GPU activity, power and temperature are therefore not sampled on the Mac |
+| Apple metrics | built-in commands only: `sysctl` memory-pressure level, `pmset -g therm`, `torch.mps` memory counters | no third-party tool on the laptop (D-010); power and temperature are therefore not sampled on the Mac; GPU busy time can be read from `ioreg` (D-045) |
 | Op-level profiling | `torch.profiler` | per-operator CPU and CUDA time, memory, Chrome-trace export |
 | GPU hardware counters | Nsight Compute (`ncu`), CUDA only, on demand | the only source of SM, cache and memory-bandwidth counters |
 | Rules-engine internals | the debug build of the C core: work counters and self-checks, off by default ([MONITORING.md](MONITORING.md) section 9) | compiled out of normal runs, so they cost nothing there; the counts say which work a speed-up removed |
@@ -38,9 +38,9 @@ GPU, and the richest profiling tools.
   database, and its file store is being deprecated. Too heavy for one laptop.
 - *Weights & Biases* — hosted; run data would leave the machine.
 - *Aim* — maintenance status unclear.
-- *macmon* — the only sudoless source of Apple GPU activity, power and
-  temperature, but a third-party tool on a private macOS interface. The
-  owner decided against installing it (D-010).
+- *macmon* — reads Apple GPU activity, power and temperature without sudo,
+  but is a third-party tool on a private macOS interface. The owner decided
+  against installing it (D-010); GPU activity alone is in `ioreg` (D-045).
 - *DCGM* — has exactly the SM and memory-bandwidth fields wanted, but needs a
   root host engine and conflicts with Nsight tools. Not available to us.
 
@@ -81,7 +81,7 @@ gate or during optimization work.
 | System memory | RSS, swap, memory pressure | allocation trace | 24 GB shared by CPU and GPU on the Mac | smaller batch; memory-map the dataset |
 | Storage and network I/O | read rate; data-wait share | — | datasets on mounted cloud storage | copy data to local disk first |
 | Host-to-device transfer | time in the copy step | `torch.profiler` | every batch | pinned memory; move once per batch, not per sample |
-| GPU busy time | CUDA: NVML `utilization.gpu`. Mac: compute share of the step-time split | — | a starved GPU | fix the input pipeline first |
+| GPU busy time | CUDA: NVML `utilization.gpu`. Mac: compute share of the step-time split; `ioreg` device utilization, live on the dashboard only (D-045) | — | a starved GPU | fix the input pipeline first |
 | GPU SMs | — | `ncu`: SM throughput, active warps | batches too small to fill the GPU | larger batch; fewer, bigger kernels |
 | Tensor cores / precision | configured precision | `ncu`: tensor pipe throughput | mixed precision not actually engaged | enable and verify the precision the GPU accelerates |
 | GPU caches and memory bandwidth | NVML `utilization.memory` (coarse) | `ncu`: L1/TEX and L2 hit rate, DRAM throughput | wide activations, many elementwise passes | fuse operations; lower precision; smaller activations |

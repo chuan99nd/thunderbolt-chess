@@ -923,4 +923,17 @@ setInterval(async () => {
   showRuns();
   showDetail();
 }, 15000);
+
+// ---- how busy the machine is now; asked again only while the page is in view, nothing is kept
+async function showMachine() {
+  if (!document.hidden) {
+    const now = await get("/api/machine").catch(() => ({ cpu: null, gpu: null }));
+    $("machine").hidden = false;
+    $("machine").dataset.tip = esc(say`Share of time in use on the machine that serves this page, now. A GPU near 100% is not idle; that does not mean it is used well.`);
+    $("machine").innerHTML = [["CPU", now.cpu], ["GPU", now.gpu]].map(([name, busy]) =>
+      `<span>${name} <b>${busy === null ? "–" : busy + "%"}</b><i style="--busy:${busy ?? 0}%"></i></span>`).join("");
+  }
+  setTimeout(showMachine, 1000);
+}
+showMachine();
 start().catch((error) => { $("standing").textContent = say`Could not load: ${error.message}`; });

@@ -19,7 +19,7 @@ exit gate (the owner's review of vision and invariants) is still open
   intervals. Models are versioned folders, weights in a store, empty (D-024, D-037). Tests by change (D-026).
   Recipes and augmentation while reading (D-029); REC-001 and REC-002 are registered on LOT-002.
 - The control `board-transformer/1.0.0` is built, **not trained**; so are the training step (D-043), interface, FLOP counter,
-  policy player, run publishing and dashboard with play and datasets (`scripts/dashboard.py`, D-038).
+  policy player, run publishing and dashboard with play, datasets and live CPU/GPU use (`scripts/dashboard.py`, D-038, D-045).
 
 ## Next
 

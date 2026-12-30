@@ -124,7 +124,7 @@ Still open:
 ### Q-009 — Tools on the laptop
 
 `macmon`: not installed; what the Mac does and does not measure is stated
-once, in D-010.
+in D-010, narrowed by D-045.
 
 Xcode is **not required** by anything planned. Apple's profiler,
 Instruments, ships only inside full Xcode, and is the one way to see

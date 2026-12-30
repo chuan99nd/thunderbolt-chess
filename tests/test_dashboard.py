@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from thunderbolt import arena, dashboard, monitor
-from thunderbolt.dashboard import datasets
+from thunderbolt.dashboard import datasets, machine
 from thunderbolt.data.generate import NO_MOVE, NO_VALUE
 from thunderbolt.data.lots import ADJUDICATED, GamesWriter
 from thunderbolt.rules import Outcome, Position
@@ -219,3 +219,11 @@ def test_the_figures_of_a_dataset_match_a_count_by_hand(tmp_path: Path) -> None:
     assert sum(code > 0 for code in game["boards"][3]) == 31
     with pytest.raises(KeyError):
         datasets.game(tmp_path / "lot", 2)
+
+
+def test_machine_use_is_read_and_what_cannot_be_read_is_not_zero(url: str) -> None:
+    report = "    cpu    load average\n us sy id   1m   5m   15m\n"
+    assert machine.cpu_busy(report + " 10  5 85  3.1 2.9 2.5\n 40 20 40  3.1 2.9 2.5\n") == 60
+    assert machine.gpu_busy('"Device Utilization %"=97,"Tiler Utilization %"=3') == 97
+    assert machine.cpu_busy("") is None and machine.gpu_busy("") is None
+    assert set(json.loads(get(f"{url}/api/machine"))) == {"cpu", "gpu"}

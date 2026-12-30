@@ -445,6 +445,7 @@ const VI = {
   "{0} on {1} of samples": "{0} trên {1} số mẫu",
   "{0} or more": "từ {0} trở lên",
   "{0} pairs": "{0} cặp",
+  "Share of time in use on the machine that serves this page, now. A GPU near 100% is not idle; that does not mean it is used well.": "Tỷ lệ thời gian đang bận của máy chạy trang này, ngay lúc này. GPU gần 100% nghĩa là không rảnh, chưa chắc là được dùng hiệu quả.",
   "{0} parameters": "{0} tham số",
   "{0} plies": "{0} nước",
   "{0} positions in {1} games": "{0} thế cờ trong {1} ván",
