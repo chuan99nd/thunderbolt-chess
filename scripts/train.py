@@ -1,8 +1,12 @@
-"""Train one model of an experiment, as its config says.
+"""Train one model of an experiment, or all that are missing, as its config says.
 
     uv run python scripts/train.py experiments/EXP-001-baseline-pair/config.yaml plain --seed 1
+    uv run python scripts/train.py experiments/EXP-001-baseline-pair/config.yaml --all
 
 Writes a run record with the whole history, checkpoints and ``final.pt``.
+It may be stopped at any time, the machine switched off included: the same
+command goes on from the last save, at most ``scoring.every`` steps back, and
+passes over what is completed. The code must still be the same commit.
 ``--rate`` and ``--steps`` make a tuning or trial run: another peak learning
 rate, or the same schedule compressed to fewer steps.
 """
@@ -10,10 +14,12 @@ rate, or the same schedule compressed to fewer steps.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 from itertools import islice
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import torch
@@ -23,22 +29,46 @@ from thunderbolt import compute, model_store, models, monitor, train
 from thunderbolt.data.recipes import Recipe
 
 
+def earlier(runs: Path, config: dict[str, Any], factors: dict[str, Any]) -> list[dict[str, Any]]:
+    """The records of the same training by the same code, oldest first."""
+    wanted = json.loads(json.dumps([config, {"code": monitor.head(), **factors}]))
+    records = [json.loads(path.read_text()) for path in sorted(runs.glob("*-train-*/run.json"))]
+    return [r for r in records if [r["config"], r["factors"]] == wanted and not r["exploratory"]]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("config", type=Path)
-    parser.add_argument("arm")
-    parser.add_argument("--seed", type=int, required=True)
+    parser.add_argument("arm", nargs="?")
+    parser.add_argument("--seed", type=int)
+    parser.add_argument("--all", action="store_true", help="every arm with every seed, in turn")
     parser.add_argument("--rate", type=float, help="peak learning rate in place of the arm's")
     parser.add_argument("--steps", type=int, help="compress the schedule to this many steps")
     parser.add_argument("--runs", type=Path, default=monitor.REPO / "runs")
     parser.add_argument("--exploratory", action="store_true", help="allow uncommitted code")
     args = parser.parse_args()
 
+    if args.all == (args.arm is not None) or args.all != (args.seed is None):
+        parser.error("give an arm and a --seed, or --all")
     spec = yaml.safe_load(args.config.read_text())
-    arm, schedule, scoring = spec["arms"][args.arm], dict(spec["training"]), spec["scoring"]
+    todo = [(args.arm, args.seed)]
+    if args.all:
+        todo = [(arm, seed) for seed in spec["seeds"] for arm in spec["arms"]]
+    args.runs.mkdir(parents=True, exist_ok=True)
+    with (args.runs / "train.lock").open("w") as lock:  # let go when this process ends, however
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SystemExit("a training is already running here") from None
+        for arm, seed in todo:
+            train_one(spec, arm, seed, args)
+
+
+def train_one(spec: dict[str, Any], name: str, seed: int, args: argparse.Namespace) -> None:
+    arm, schedule, scoring = spec["arms"][name], dict(spec["training"]), spec["scoring"]
     rate = args.rate or arm["learning_rate"]
     if rate is None:
-        parser.error(f"the config gives {args.arm} no learning rate yet")
+        raise SystemExit(f"the config gives {name} no learning rate yet")
     steps = args.steps or schedule["steps"]
     schedule["warmup"] = round(schedule["warmup"] * steps / schedule["steps"])
     config = train.Config(**schedule | {"steps": steps, "learning_rate": rate})
@@ -47,18 +77,8 @@ def main() -> None:
     version, recipe = models.load(spec["model"]), Recipe(arm["recipe"].partition("@")[0])
     if recipe.ref != arm["recipe"]:
         raise ValueError(f"the config names {arm['recipe']}, on disk is {recipe.ref}")
-    held, games = {}, {}
-    for name, split in (("validation", "validation"), ("subset", "train")):
-        # the same positions, as stored, for every run of the experiment
-        size, count = execution.micro_batch or config.batch_size, scoring["positions"]
-        reader = recipe.batches(split, size, scoring["seed"], augmented=False)
-        raw = list(islice(reader, -(-count // size)))
-        raw[-1] = {key: v[: count - size * (len(raw) - 1)] for key, v in raw[-1].items()}
-        held[name] = [train.prepare(version, batch) for batch in raw]
-        games[name] = np.concatenate([batch["game"] for batch in raw])
-
     resolved = {
-        "arm": args.arm,
+        "arm": name,
         "training": vars(config),
         "execution": vars(execution),
         "scoring": scoring,
@@ -70,20 +90,45 @@ def main() -> None:
         "model_config": f"{spec['model']}@{code[:12]}",
         "training_config": hashlib.sha256(settings).hexdigest()[:12],
         "data_recipe": recipe.ref,
-        "seeds": [args.seed],
+        "seeds": [seed],
         "precision_and_device": f"float32, {execution.device}",
     }
-    with monitor.start_run(
-        args.runs,
-        "train",
-        config=resolved,
-        factors=factors,
-        experiment=spec["experiment"],
-        exploratory=args.exploratory,
-    ) as record:
-        print(record.run_id, flush=True)
-        batches = recipe.batches("train", config.batch_size, args.seed)
-        training = train.Training(version, batches, config, execution, args.seed)
+    before = [] if args.exploratory else earlier(args.runs, resolved, factors)
+    done = [record["run_id"] for record in before if record["status"] == "completed"]
+    if done:
+        print(f"{name}-s{seed}: completed before, {done[-1]}", flush=True)
+        return
+    saves = [args.runs / record["run_id"] / "last.pt" for record in before]
+    save = next((path for path in reversed(saves) if path.exists()), None)
+
+    held, games = {}, {}
+    for which, split in (("validation", "validation"), ("subset", "train")):
+        # the same positions, as stored, for every run of the experiment
+        size, count = execution.micro_batch or config.batch_size, scoring["positions"]
+        reader = recipe.batches(split, size, scoring["seed"], augmented=False)
+        raw = list(islice(reader, -(-count // size)))
+        raw[-1] = {key: v[: count - size * (len(raw) - 1)] for key, v in raw[-1].items()}
+        held[which] = [train.prepare(version, batch) for batch in raw]
+        games[which] = np.concatenate([batch["game"] for batch in raw])
+
+    batches = recipe.batches("train", config.batch_size, seed)
+    training = train.Training(version, batches, config, execution, seed)
+    if save:
+        training.restore(save)
+        record = monitor.resume_run(
+            save.parent, config=resolved, factors=factors, step=training.step_count
+        )
+    else:
+        record = monitor.start_run(
+            args.runs,
+            "train",
+            config=resolved,
+            factors=factors,
+            experiment=spec["experiment"],
+            exploratory=args.exploratory,
+        )
+    with record:
+        print(f"{name}-s{seed}: {record.run_id} from step {training.step_count}", flush=True)
         scores = train.fit(
             training,
             record,
@@ -92,11 +137,11 @@ def main() -> None:
             score_every=scoring["every"],
             snapshots=[steps // part for part in scoring["snapshots"]],
         )
-        for name, measures in scores.items():
+        for which, measures in scores.items():
             for measure, values in measures.items():
-                n, mean, *interval = train.mean_by_game(values, games[name])
-                record.summarize(f"train/{name}_{measure}", mean, n=n, interval=tuple(interval))
-                print(f"{name}_{measure}: {mean:.4f} [{interval[0]:.4f}, {interval[1]:.4f}]")
+                n, mean, *interval = train.mean_by_game(values, games[which])
+                record.summarize(f"train/{which}_{measure}", mean, n=n, interval=tuple(interval))
+                print(f"{which}_{measure}: {mean:.4f} [{interval[0]:.4f}, {interval[1]:.4f}]")
         flops = 3 * compute.version_card(version)["flops_per_evaluation"]
         total = float(flops * steps * config.batch_size)
         record.summarize("budget/training_flops", total, n=1, interval=None)

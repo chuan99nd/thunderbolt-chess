@@ -244,3 +244,46 @@ def test_a_run_being_written_is_read_up_to_its_last_whole_line(repo: Path, tmp_p
     with (run / "metrics.jsonl").open("a") as handle:
         handle.write('{"name": "train/lo')
     assert len(monitor.read_metrics(run)) == 1
+
+
+def test_a_killed_run_goes_on_under_its_own_id(repo: Path, tmp_path: Path) -> None:
+    start = {"config": {"betas": (0.9, 0.999)}, "factors": FACTORS, "repo": repo}
+    run = monitor.start_run(tmp_path / "runs", "train", **start)
+    for step, value in ((1, 3.0), (2, 2.0), (3, 1.0)):
+        run.log("train/loss", value, step)
+    run.event("saving", step=2)
+    with (run.directory / "metrics.jsonl").open("a") as handle:
+        handle.write('{"name": "train/lo')  # killed while writing
+
+    again = monitor.resume_run(run.directory, **start, step=2)
+    assert again.run_id == run.run_id
+    again.log("train/loss", 1.5, 3)
+    again.log("train/loss", 1.2, 4)
+    again.finish()
+
+    record = monitor.read_run(run.directory)
+    # step 3 was done twice: the later one counts, and the file holds both
+    assert [(m["step"], m["value"]) for m in record.metrics] == [(1, 3), (2, 2), (3, 1.5), (4, 1.2)]
+    assert len((run.directory / "metrics.jsonl").read_text().splitlines()) == 5
+    assert [e["event"] for e in record.events] == ["saving", "resumed"]
+    assert record.run["status"] == "completed"
+    with pytest.raises(ValueError, match="nothing to resume"):
+        monitor.resume_run(run.directory, **start, step=4)
+
+
+@pytest.mark.parametrize("change", ["config", "factors", "commit", "tree"])
+def test_a_run_goes_on_only_as_what_it_was(repo: Path, tmp_path: Path, change: str) -> None:
+    start = {"config": {"rate": 1}, "factors": FACTORS, "repo": repo}
+    run = monitor.start_run(tmp_path / "runs", "train", **start)
+    if change == "config":
+        start["config"] = {"rate": 2}
+    elif change == "factors":
+        start["factors"] = FACTORS | {"seeds": [2]}
+    else:
+        (repo / "new.txt").write_text("x")
+        if change == "commit":
+            subprocess.run(["git", "add", "."], cwd=repo, check=True)
+            subprocess.run(["git", "commit", "-qm", "new"], cwd=repo, check=True)
+    with pytest.raises(monitor.DirtyTreeError if change == "tree" else ValueError):
+        monitor.resume_run(run.directory, **start, step=0)
+    assert monitor.read_run(run.directory).run["status"] == "running"

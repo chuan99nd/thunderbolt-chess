@@ -60,6 +60,11 @@ def _git(repo: Path, *args: str) -> str:
     return done.stdout.strip()
 
 
+def head(repo: Path = REPO) -> str:
+    """The commit that is checked out."""
+    return _git(repo, "rev-parse", "HEAD")
+
+
 def _cpu_name() -> str:
     if sys.platform == "darwin":
         done = subprocess.run(
@@ -97,12 +102,12 @@ def _write_json(path: Path, value: Any) -> None:
 class Run:
     """An open run record. Use as a context manager so the status is always written."""
 
-    def __init__(self, directory: Path, record: dict[str, Any]) -> None:
+    def __init__(self, directory: Path, record: dict[str, Any], mode: str = "w") -> None:
         self.directory = directory
         self._record = record
         self._summary: dict[str, dict[str, Any]] = {}
-        self._metrics = (directory / "metrics.jsonl").open("w")
-        self._events = (directory / "events.jsonl").open("w")
+        self._metrics = (directory / "metrics.jsonl").open(mode)
+        self._events = (directory / "events.jsonl").open(mode)
         self._flushed = time.time()
         _write_json(directory / "run.json", record)
 
@@ -123,7 +128,11 @@ class Run:
             self._flushed = now
 
     def event(self, kind: str, **data: Any) -> None:
-        """Record a discrete event: an evaluation, a checkpoint, an anomaly."""
+        """Record a discrete event: an evaluation, a checkpoint, an anomaly.
+
+        The samples logged before it are on disk when this returns.
+        """
+        self._metrics.flush()
         self._events.write(json.dumps({"event": kind, "wall_time": time.time(), **data}) + "\n")
         self._events.flush()
 
@@ -184,7 +193,7 @@ def start_run(
             f"factors incomplete: missing {sorted(missing)}, unknown {sorted(unknown)}"
         )
     exploratory = exploratory or debug
-    commit = _git(repo, "rev-parse", "HEAD")
+    commit = head(repo)
     dirty = bool(_git(repo, "status", "--porcelain"))
     if dirty and not exploratory:
         raise DirtyTreeError("uncommitted changes: commit them, or start an exploratory run")
@@ -209,6 +218,40 @@ def start_run(
         "versions": _versions(),
     }
     return Run(directory, record)
+
+
+def resume_run(
+    directory: Path,
+    *,
+    config: dict[str, Any],
+    factors: dict[str, Any],
+    step: int,
+    repo: Path = REPO,
+) -> Run:
+    """Reopens a run that was interrupted, to go on from ``step``.
+
+    Only the same work may go on under one ID: the code, the libraries, the
+    configuration and the factors must be those it was started with. The
+    record stays append-only: samples of steps that are done again stand
+    after the first ones, and :func:`read_metrics` leaves those out.
+    """
+    directory = Path(directory)
+    record = json.loads((directory / "run.json").read_text())
+    if record["status"] == "completed":
+        raise ValueError(f"{record['run_id']} is completed: there is nothing to resume")
+    commit = head(repo)
+    if _git(repo, "status", "--porcelain") and not record["exploratory"]:
+        raise DirtyTreeError("uncommitted changes: the run was started from committed code")
+    now = {"config": config, "factors": {"code": commit, **factors}, "versions": _versions()}
+    changed = [name for name, value in json.loads(json.dumps(now)).items() if value != record[name]]
+    if changed:
+        raise ValueError(f"{record['run_id']} was started with other {', '.join(changed)}")
+    for name in ("metrics.jsonl", "events.jsonl"):  # a kill can leave half a line, no record
+        with (directory / name).open("r+b") as handle:
+            handle.truncate(handle.read().rfind(b"\n") + 1)
+    run = Run(directory, record | {"status": "running", "finished": None}, "a")
+    run.event("resumed", step=step)
+    return run
 
 
 @dataclass(frozen=True)
@@ -277,7 +320,11 @@ def publish(run_dir: Path, repo: Path = REPO) -> Path:
 
 
 def read_metrics(directory: Path) -> list[dict[str, Any]]:
-    """The metric samples of a run, live or published; empty if they were left out of git."""
+    """The metric samples of a run, live or published; empty if they were left out of git.
+
+    A run that was resumed did the steps after its last save twice. What it
+    logged of them before it stopped is left out here, and stays in the file.
+    """
     packed = Path(directory) / "metrics.jsonl.gz"
     if packed.exists():
         text = gzip.decompress(packed.read_bytes()).decode()
@@ -285,7 +332,15 @@ def read_metrics(directory: Path) -> list[dict[str, Any]]:
         return []
     else:
         text = (Path(directory) / "metrics.jsonl").read_text()
-    return _records(text)
+    samples = _records(text)
+    for event in _records((Path(directory) / "events.jsonl").read_text()):
+        if event["event"] == "resumed":
+            samples = [
+                sample
+                for sample in samples
+                if sample["step"] <= event["step"] or sample["wall_time"] > event["wall_time"]
+            ]
+    return samples
 
 
 def _records(text: str) -> list[dict[str, Any]]:

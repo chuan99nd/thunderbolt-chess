@@ -17,6 +17,9 @@ import time
 from collections.abc import Collection, Iterator, Mapping
 from contextlib import nullcontext
 from dataclasses import asdict, dataclass
+from itertools import islice
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 import torch
@@ -151,7 +154,29 @@ class Training:
             betas=config.betas,
         )
         self.waited = 0.0  # seconds spent on the loader so far
+        self._read = batches
         self._batches = (prepare(version, batch) for batch in batches)
+
+    def save(self, path: Path) -> None:
+        """Writes all that is needed to go on from here; the file is whole or not there."""
+        state = {
+            "step": self.step_count,
+            "config": asdict(self.config),
+            "network": self.network.state_dict(),
+            "optimizer": self.optimizer.state_dict(),
+        }
+        torch.save(state, path.with_suffix(".partial"))
+        path.with_suffix(".partial").replace(path)
+
+    def restore(self, path: Path) -> None:
+        """Takes a new training to where :meth:`save` was called, its place in the data included."""
+        state: dict[str, Any] = torch.load(path, map_location="cpu", weights_only=True)
+        if self.step_count or state["config"] != asdict(self.config):
+            raise ValueError(f"{path} is not of this training")
+        self.network.load_state_dict(state["network"])
+        self.optimizer.load_state_dict(state["optimizer"])
+        self.step_count = state["step"]
+        next(islice(self._read, self.step_count, self.step_count), None)  # read, not used
 
     def step(self) -> dict[str, torch.Tensor]:
         """One update. The metrics stay on the device: reading one waits for it."""
@@ -232,6 +257,10 @@ def fit(
     returned. A checkpoint with the optimizer's state is kept after each step
     in ``snapshots``; ``final.pt`` is the network's state dict alone. A loss
     that is no longer a number ends the run.
+
+    ``last.pt`` is written at every scoring but the final one. A training
+    restored from it goes on as if it had not stopped, up to the rounding of
+    the device.
     """
     config, network, device = training.config, training.network, training.execution.device
     window: list[torch.Tensor] = []
@@ -245,8 +274,8 @@ def fit(
         record.log("train/samples_seen", step * config.batch_size, step)
         return scores
 
-    scores = score_all(0)
-    for step in range(1, config.steps + 1):
+    scores = {} if training.step_count else score_all(0)
+    for step in range(training.step_count + 1, config.steps + 1):
         if not window:
             started, waited = time.perf_counter(), training.waited
         metrics = training.step()
@@ -266,14 +295,11 @@ def fit(
         if step % score_every == 0 or step == config.steps:
             scores = score_all(step)
         if step in snapshots:
-            state = {
-                "step": step,
-                "config": asdict(config),
-                "network": network.state_dict(),
-                "optimizer": training.optimizer.state_dict(),
-            }
-            torch.save(state, record.directory / f"checkpoint-{step:06d}.pt")
+            training.save(record.directory / f"checkpoint-{step:06d}.pt")
             record.event("checkpoint", step=step)
+        if step % score_every == 0 and step < config.steps:
+            record.event("saving", step=step)  # and with it every sample so far
+            training.save(record.directory / "last.pt")
     weights = {name: value.cpu() for name, value in network.state_dict().items()}
     torch.save(weights, record.directory / "final.pt")
     return scores

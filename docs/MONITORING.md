@@ -43,7 +43,7 @@ benchmarks alike:
 runs/<run_id>/
   run.json        provenance (INV-6), the run's factors, status, links to baseline and experiment
   metrics.jsonl   one record per line: name, value, step, wall_time
-  events.jsonl    discrete events: eval, checkpoint, anomaly, pre-emption
+  events.jsonl    discrete events: eval, checkpoint, saving, resumed, anomaly
   summary.json    headline metrics with uncertainty and n; the comparison input
   profile/        profiler output, only for profiled runs
 ```

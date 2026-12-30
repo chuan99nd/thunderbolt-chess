@@ -169,7 +169,10 @@ The agent predicts H1 false and H2 true (section 5).
   are taken to add up; the residuals of the fit are reported.
 - **Sample size:** fixed at 3 seeds and 500 pairs per pairing. No match and
   no training is added or dropped on a score, but for the one extension
-  below. A run that crashes is repeated with the same seed.
+  below. A run that fails on a fault is
+  repeated with the same seed. One that is only interrupted, by the machine
+  being switched off for instance, goes on from its last save, at most 500
+  steps back, under the same commit; its events say so.
 - **Extension (proposed):** if section 6 ends at line 4, the owner may add
   seeds 4 to 8 to both arms, once and all five. The analysis is then redone
   on all 8 with a 97.5% interval in place of 95%, so that looking twice

@@ -217,6 +217,43 @@ def test_fit_keeps_the_history_and_the_weights(version, tmp_path) -> None:
     assert halfway == pytest.approx(metrics["train/validation_policy_loss"][3])
 
 
+def test_a_training_that_was_stopped_ends_as_if_it_had_not(version, tmp_path) -> None:
+    config = replace(CONFIG, steps=9, warmup=2)
+    start = {"config": {}, "factors": dict.fromkeys(monitor.FACTORS)}
+    held = {"validation": [train.prepare(version, next(batches(8, seed=5)))]}
+
+    def go(record, stop_at: int | None = None, save=None) -> dict[str, torch.Tensor]:
+        def read():
+            for number, batch in enumerate(batches(16)):
+                if number == stop_at:
+                    raise KeyboardInterrupt
+                yield batch
+
+        with record:
+            training = train.Training(version, read(), config, train.Execution(), seed=0)
+            if save:
+                training.restore(save)
+            train.fit(training, record, held, report_every=2, score_every=4, snapshots=[])
+        return torch.load(record.directory / "final.pt", weights_only=True)
+
+    whole = monitor.start_run(tmp_path / "a", "train", **start, exploratory=True)
+    expected = go(whole)
+    part = monitor.start_run(tmp_path / "b", "train", **start, exploratory=True)
+    with pytest.raises(KeyboardInterrupt):
+        go(part, stop_at=7)  # in step 8; the last save is of step 4
+    assert not (part.directory / "final.pt").exists()
+    found = go(monitor.resume_run(part.directory, **start, step=4), save=part.directory / "last.pt")
+
+    assert all(torch.equal(found[name], expected[name]) for name in expected)
+    timing = ("train/samples_per_second", "train/data_wait_share")
+    histories = [
+        {(m["name"], m["step"]): m["value"] for m in monitor.read_metrics(run.directory)}
+        for run in (whole, part)
+    ]
+    one, two = ({k: v for k, v in h.items() if k[0] not in timing} for h in histories)
+    assert one == two and ("train/policy_loss", 9) in one
+
+
 def test_fit_stops_when_a_loss_is_not_a_number(version, tmp_path) -> None:
     factors = dict.fromkeys(monitor.FACTORS)
     with (
