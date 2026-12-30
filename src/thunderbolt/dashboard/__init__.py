@@ -36,6 +36,7 @@ _HERE = Path(__file__).parent
 _PAGE = {
     "/": ("index.html", "text/html"),
     "/app.js": ("app.js", "text/javascript"),
+    "/vi.js": ("vi.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
 }
 _READABLE = {".md", ".yaml", ".py"}
