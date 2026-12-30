@@ -115,6 +115,11 @@ kernel void forward_pass(
     if (l.x == 0 && i + l.y < N) norm[i + l.y] = float2(top, inverse);
 }
 
+// A score less its row's maximum is never above 0, but for the places past the last point:
+// they score 0 and can lie far above it. Their share is multiplied by zero, so it has to be
+// finite and no more.
+static inline float2 share(float2 below) { return exp(min(below, 0.0f)); }
+
 // With P the softmax, G the gradient of the output and X = G Vt, the gradient of the
 // table is E = P * (X - mean) * scale, where mean, the sum over a row of P * X, is G . out.
 // Then dQ = E K, dK = Et Q, dV = Pt G.
@@ -141,7 +146,7 @@ kernel void backward_pass(
         float m = r < N ? mean[r] : 0;
         for (int j = 0; j < T; j++) {
             tile s = product(A, k, j * 8, l, IN), x = product(B, v, j * 8, l, IN), e;
-            PART(e) = exp(PART(s) * scale - n.x) * n.y * (PART(x) - m) * scale;
+            PART(e) = share(PART(s) * scale - n.x) * n.y * (PART(x) - m) * scale;
             for (int c = 0; c < H; c++)
                 simdgroup_multiply_accumulate(X[c], e, get(k, j * 8, c * 8, l, IN), X[c]);
         }
@@ -156,7 +161,7 @@ kernel void backward_pass(
             int r = j * 8 + l.x;
             float2 a = r < N ? norm[r] : float2(0), b = r + 1 < N ? norm[r + 1] : float2(0);
             float2 m = float2(r < N ? mean[r] : 0, r + 1 < N ? mean[r + 1] : 0);
-            PART(p) = exp(PART(s) * scale - float2(a.x, b.x)) * float2(a.y, b.y);
+            PART(p) = share(PART(s) * scale - float2(a.x, b.x)) * float2(a.y, b.y);
             PART(e) = PART(p) * (PART(x) - m) * scale;
             for (int c = 0; c < H; c++) {
                 simdgroup_multiply_accumulate(X[c], e, get(q, j * 8, c * 8, l, IN), X[c]);

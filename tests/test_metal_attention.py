@@ -50,6 +50,17 @@ def test_attention_is_as_exact_as_the_reference(samples, heads, points, head_wid
     )
 
 
+@pytest.mark.parametrize("points", [90, 17])
+def test_rows_whose_scores_are_all_far_below_zero(points: int) -> None:
+    # Where points do not fill the last tile, its empty places score 0. Against a
+    # maximum under -88 that overflowed, and the gradient was not a number.
+    torch.manual_seed(0)
+    joined, gradient = torch.randn(2, points, 3 * 128), torch.randn(2, points, 128)
+    joined[..., :128] += 5  # queries
+    joined[..., 128:256] -= 5  # keys: scores near -140
+    assert_as_exact(lambda x: attention(x, 4), lambda x: reference(x, 4), [joined], gradient)
+
+
 @pytest.mark.parametrize("shape", [(3, 90, 128), (5, 128)])
 def test_linear_is_as_exact_as_the_reference(shape) -> None:
     torch.manual_seed(0)

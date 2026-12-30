@@ -41,7 +41,7 @@ Measured by `scripts/bench_training.py`.
 | --- | --- | --- |
 | speed (primary) | samples per second, candidate ÷ baseline, median over paired blocks, 95% bootstrap interval | lower bound above 1.03 |
 | same result, in exact arithmetic | weights after 3 steps in double precision, `tests/test_train.py` | relative difference of the update below 1e-9 |
-| same result, on the device | relative error of a batch's gradient in float32 against double precision on the CPU | at most 2 × the reference's own error |
+| same result, on the device | relative error of a batch's gradient in float32 against double precision on the CPU | at most 2 × the reference's own error, at fresh weights **and at trained ones** (added 2026-12-30, section 9) |
 | same work | model version, samples and their order, batch size, optimizer, schedule, FLOPs | equal by construction: only `train.Execution` differs, or the version's code with the test above |
 | playing | time per evaluation, when the change touches a model's code (added 2026-12-30, after `baddbmm` passed every other check) | not slower on CPU or GPU, for one position and for 64 |
 | memory | GPU memory of the variant alone; swap | at most 1.1 × the reference's; swap does not grow by more than 100 MB |
@@ -222,3 +222,38 @@ GPU would gain 5–11%. It is put in while training only.
 A kernel of 32 × 32 blocks ran ten times slower until its loops were unrolled
 by a pragma: the arrays of tiles had gone to memory. A kernel that is
 unexpectedly slow is checked for that first.
+
+## 9. A defect of the attention kernels, found by a tuning run, 2026-12-30
+
+Run `20261230T092608186741-train-a6aa2a9` (EXP-001 tuning, plain arm, peak
+rate 0.01) stopped at step 200: its loss was not a number. Replayed, the
+first bad step was 157. Its losses were normal, and its gradient was finite
+with PyTorch's layers (norm 0.58) and not with ours.
+
+**Cause.** A board has 90 points, so the last tile of 8 has 6 empty places.
+They score 0. Where every real score of a row is under −88, the exponential
+of 0 minus the row's maximum overflows in the backward pass, and infinity
+times the empty key's zero is not a number. The forward pass excludes the
+empty places and was right.
+
+**Correction.** A score less its row's maximum is held at 0 or below, which
+is where every real one lies.
+
+**What it did to earlier results: nothing.** The overflow gives a gradient
+that is not a number, never a wrong one that looks right, and every other run
+stayed finite.
+
+**Why the tests missed it.** They used fresh weights and scores spread around
+zero. Relative gradient errors at trained weights, one batch of 1,024
+(exploratory, no record):
+
+| Weights | Ours | PyTorch's on the GPU |
+| --- | --- | --- |
+| the failed step, corrected | 2.3e-6 | 5.3e-5 |
+| plain, rate 0.003, 3,000 steps | 1.5e-6 | 2.1e-6 |
+| mirrored, rate 0.003, 3,000 steps | 1.9e-6 | 2.5e-6 |
+| plain, rate 0.001, 3,000 steps | 2.0e-6 | 2.2e-6 |
+| plain, rate 0.0003, 3,000 steps | 2.2e-6 | 1.6e-6 |
+
+Errors are ten times those at fresh weights for both, since scores grow with
+training. `tests/test_metal_attention.py` now has rows far below zero.
