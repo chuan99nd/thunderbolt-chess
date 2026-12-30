@@ -90,7 +90,7 @@ about 4 days on an A100 (`UNVERIFIED`) — beyond our whole budget
 | Finding | Source |
 | --- | --- |
 | How position enters attention matters most: on CF-6M, relative encoding (Shaw et al.) beats a learned absolute embedding by 1.83 points of policy accuracy; doubling the model gives about 1.5 | Monroe 2024 |
-| Absolute → relative bias → generated attention bias (GAB, 4 M): +40, then +83 ± 18 Elo over absolute, at 3.7–4.0 M parameters | Chessformer 2026, table 5, `UNVERIFIED` |
+| Absolute → relative bias → geometric attention bias (GAB, 4 M): +40, then +83 ± 18 Elo over absolute, at 3.7–4.0 M parameters. The paper's name is *geometric*; this file said *generated* until 2026-12-30 | Chessformer 2026, table 5, `UNVERIFIED`; the name from section 3.2 |
 | History: no past positions 54.0% move-matching, 7 past positions 55.4%, 31 no better | Chessformer 2026, `UNVERIFIED` |
 | Feed-forward expansion from 1× to 4× gains little; gains from head depth stop near 8 | Lc0 blog |
 | Mixture of experts and gated units: no gain | Monroe 2024 appendix C; Lc0 blog |
@@ -103,6 +103,25 @@ passant. Pieces are confined (palace, river) and the cannon captures over
 a screen, so which squares interact is not chess's. Flipping the board to
 the side to move makes the `color-swap` augmentation a no-op, which is
 why the augmented arm of the baseline pair is the mirror alone (D-030).
+
+**Inputs from the rules, and outputs used only in training.** Read
+2026-12-30 through fetching agents; `UNVERIFIED` as above. None of it is
+at our size or on our data. It is what H-014 to H-017 are argued from.
+
+| Finding | Source |
+| --- | --- |
+| Xiangqi, no search, one token per point: beside the pieces, the input holds for each point and piece type whether such a piece can move there, for both sides. Pieces alone took 7 hours of training to win 20% against their baseline, with the mover's planes 5 hours; the opponent's planes gave more. Curves only: no interval, no number of games, no model size | Lin 2024, figure 3 |
+| The same paper reports no mirroring, no history input and no handling of repetition or chase | Lin 2024 (not found in the page) |
+| A relative bias gave no gain where the target was human moves: 54.6 ± 0.1% of moves matched against 54.7 ± 0.1% for absolute positions, at 4.6 M parameters. It gained where the target was strength (the +40 Elo above) | Chessformer 2026, table 7, `UNVERIFIED` |
+| The ladder of position encodings, each added to the attention logits before the softmax. A table per head and layer of one learned number per pair of squares: "as if 50% larger with a negligible loss in throughput". Smolgen, which generates that table from the position: again "as if 50% larger", for 10% of throughput. Neither has an Elo figure of its own; rotary embeddings were not tried | Lc0 blog, read in full |
+| Smolgen and GAB are one idea: project each token to a few numbers, flatten the board, one or two dense layers to a vector per head, then one projection shared by the whole model from that vector to the 64 × 64 biases. The last step mixes a fixed set of bias templates by the position | Lc0 blog; Chessformer 2026, section 3.2 |
+| The reason given for generating the bias: how a piece moves is a useful relation only while that piece is on the board | Chessformer 2026, section 3.2 |
+| The smaller GAB model equals absolute positions in strength at 62% of the FLOPs: −4 ± 18 Elo at 131 M FLOPs and 2.51 M parameters against 210 M and 3.67 M. GAB-4M costs 228 M FLOPs, 9% more than the static arms | Chessformer 2026, table 5, `UNVERIFIED` |
+| Shaw's encoding, three learned vectors per ordered pair of squares, beat both the absolute embedding and a relative bias on CF-6M; the authors' later paper uses GAB instead and does not compare the two | Monroe 2024, sections II-B and IV-C; Chessformer 2026 |
+| Other encodings: tokens from the FEN string with rotary positions (Ruoss 2024) are criticized as forcing a line onto a board; no source compares them with square tokens, and none uses a token per piece | Chessformer 2026, as a search result quotes it, `UNVERIFIED` |
+| Chessformer trains two outputs only, policy and value: it is no evidence on outputs used only in training | Chessformer 2026, section 3.3 |
+| Go, self-play with search: without a second policy output trained on the opponent's reply (weight 0.15, never used in play), training took 1.30 times as long to reach the same Elo; without the ownership and score outputs, 1.65 times. The author calls the factors approximate, from runs of about 2 days | Wu 2019, table 2 and section 3.4 |
+| Stockfish 18 added inputs for threats between pieces to its NNUE. The gain of those inputs alone is not published: a developer's forum post says +15 Elo on ARM and none on x86, and another developer found none in his engine | Stockfish 18 notes; TalkChess, not opened beyond search snippets, `UNVERIFIED` |
 
 ## 4. Diagnostics: what to watch when something changes
 
@@ -162,6 +181,10 @@ Read 2026-12-29.
 | Chessformer 2026 | <https://arxiv.org/html/2605.19091> |
 | Lc0 blog | <https://draft.lczero.org/blog/2024/02/transformer-progress> |
 | Jenner 2024 | <https://arxiv.org/abs/2406.00877> |
+| Lin 2024 | <https://arxiv.org/html/2410.04865v1>, read 2026-12-30 |
+| Ruoss 2024 | <https://arxiv.org/html/2402.04494v2>, read in part 2026-12-30 |
+| Wu 2019 | <https://ar5iv.labs.arxiv.org/html/1902.10565>, read 2026-12-30 |
+| Stockfish 18 notes; TalkChess | <https://stockfishchess.org/blog/2026/stockfish-18/>, <https://talkchess.com/viewtopic.php?p=988685>, search snippets 2026-12-30 |
 | Tuning Playbook | <https://github.com/google-research/tuning_playbook> |
 | Xiong 2020 | <https://arxiv.org/abs/2002.04745> |
 | Noci 2022 | <https://arxiv.org/abs/2206.03126> |

@@ -43,6 +43,10 @@ A-016, A-017 and A-022. `—` in the last column means no test is planned.
 | H-011 | Move-sequence decoder against board transformer | [D-022](DECISIONS.md) | ELO, A-027 | — |
 | H-012 | NNUE with alpha-beta against the transformers | [D-022](DECISIONS.md) | ELO, A-028 | — |
 | H-013 | Gains measured without search carry over to play with search | [Q-015](OPEN_QUESTIONS.md) | ELO, A-029 | — |
+| H-014 | Input planes worked out by the rules, where each piece type can move for both sides, against the pieces alone | [MODEL_DESIGN.md](MODEL_DESIGN.md) section 3 | ELO, A-039, A-040 | — |
+| H-015 | A learned bias on attention for each pair of points against the absolute position embedding alone | [MODEL_DESIGN.md](MODEL_DESIGN.md) section 3 | ELO, A-025, A-041 | — |
+| H-016 | A second policy output trained on the opponent's reply and dropped in play against none | [MODEL_DESIGN.md](MODEL_DESIGN.md) section 3 | ELO, A-042 | — |
+| H-017 | An attention bias generated from the position against a learned table that is the same in every position | [MODEL_DESIGN.md](MODEL_DESIGN.md) section 3 | ELO, A-025, A-043 | — |
 | H-018 | The learning rate picked by a short sweep, in a full training | [Q-016](OPEN_QUESTIONS.md) | A-018, A-044, A-045 | — |
 
 ## Arguments
@@ -83,6 +87,43 @@ From the assumptions to the hypothesis, and what is left if one is wrong.
   that a deep search outweighs a better single judgement. Also needs Q-010.
 - **H-013.** A search leans on the value output too (A-029), so an arm that
   improves only the policy may not carry over.
+- **H-014.** To choose a move the model must first work out where pieces
+  can go, and spends its first blocks on it (A-040). The rules engine
+  gives that for almost no time (A-039), so those blocks are free for
+  judging the position: more Elo at equal network FLOPs. *Against it:*
+  if the control already holds this after a block or two, the planes
+  save little, and the one xiangqi source shows faster learning, not a
+  stronger final model. The control's input is the pieces alone (D-036);
+  this is an arm, not a change to it.
+- **H-015.** How a piece moves depends on where two points lie relative
+  to each other, and the palace and the river make it depend on where
+  they are as well. A table per head, by offset or by pair of points,
+  states that directly; an embedding added once has to carry it through
+  every block. It must cost next to nothing (A-041) and the chess result
+  must carry over (A-025). *Against it:* the same source finds no gain
+  when the target is human moves. H-007 ranks this arm among the block
+  changes; this one is the arm against the control. The form of the
+  table is a second factor, for the plan.
+- **H-016.** The reply is in every stored game, so the target is free.
+  To predict it the model must represent what the opponent threatens,
+  which the value needs as well. The output is dropped in play (A-042),
+  so any gain is Elo at no FLOPs per move. *Against it:* the evidence is
+  Go, self-play with search; here the labels are a teacher's, and at
+  0.84 M parameters a second target may take capacity from the first
+  (H-004). Outputs for the points under attack and for the moves left
+  are later arms, one factor each.
+- **H-017.** A table (H-015) says which points a piece could reach on an
+  empty board. In xiangqi what a piece reaches depends on other pieces
+  more than in chess: the horse and the elephant are blocked by a
+  neighbour, the cannon needs exactly one piece between. A bias made
+  from the position can state that; a table cannot, and the blocks must
+  work it out. Of the encodings read, it is the one with a measured gain
+  beyond the table, if that carries over (A-025) and stays cheap at 90
+  points (A-043). *Against it:* the gain is from a summary of one table;
+  the shared projection alone adds a third to the control's parameters,
+  which 5.8 M positions may not fill; and H-014 hands the model the same
+  knowledge through the input, so the two may not add up. It is read
+  against the arm of H-015, not against the control.
 - **H-018.** The highest rate a network bears depends on how sharply its
   loss curves more than on how long it trains (a rule of thumb,
   `UNVERIFIED`), and both lengths use one shape of schedule. In the sweep 3e-3 led at every scoring from step 500 on, in both
