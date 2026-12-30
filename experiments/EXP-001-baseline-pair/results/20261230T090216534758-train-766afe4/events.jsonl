@@ -1,0 +1,5 @@
+{"event": "checkpoint", "wall_time": 1798621386.0007832, "step": 187}
+{"event": "checkpoint", "wall_time": 1798621430.065757, "step": 375}
+{"event": "checkpoint", "wall_time": 1798621519.123102, "step": 750}
+{"event": "checkpoint", "wall_time": 1798621700.6634722, "step": 1500}
+{"event": "checkpoint", "wall_time": 1798622039.057465, "step": 3000}

@@ -1,0 +1,2 @@
+{"event": "checkpoint", "wall_time": 1798622813.829194, "step": 187}
+{"event": "anomaly", "wall_time": 1798622816.530365, "error": "FloatingPointError('a loss or the gradient is not finite at step 200')"}
