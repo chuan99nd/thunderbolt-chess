@@ -15,6 +15,8 @@ import subprocess
 from enum import IntEnum
 from pathlib import Path
 
+import numpy as np
+
 START_FEN = "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1"
 
 # Set to 1 before import to load the build with work counters and self-checks.
@@ -93,6 +95,7 @@ def _load() -> ctypes.CDLL:
         "tb_outcome": (ctypes.c_int, [pos]),
         "tb_pack": (ctypes.c_int, [pos, ctypes.c_char_p]),
         "tb_unpack": (ctypes.c_int, [pos, ctypes.c_char_p, ctypes.c_size_t]),
+        "tb_legal_batch": (ctypes.c_int64, [ptr, ptr, u64, ptr]),
         "tb_packed_index": (ctypes.c_int64, [ptr, u64, ptr, u64]),
         "tb_decode_packed": (ctypes.c_int64, [ptr, ptr, u64, ptr, u64, ptr, ptr, ptr]),
         "tb_decode_games": (
@@ -119,6 +122,23 @@ _PACKED_MAX = 29
 # The loaded core, for callers that hand it whole arrays (the data module).
 # Its bulk functions take addresses and trust them; see core.c for each one.
 core = _lib
+
+
+def legal_moves(boards: np.ndarray, turn: np.ndarray) -> np.ndarray:
+    """The legal moves of ``n`` boards at once: ``n`` by 128, unused places 65535.
+
+    ``boards`` is ``n`` by 90 piece codes and ``turn`` the side to move. The
+    counterpart of :meth:`Position.legal_moves` for whole batches.
+    """
+    boards = np.ascontiguousarray(boards, np.uint8)
+    turn = np.ascontiguousarray(turn, np.uint8)
+    if boards.shape != (len(turn), 90) or turn.ndim != 1:
+        raise ValueError(f"not a batch of boards: {boards.shape} with {turn.shape}")
+    moves = np.empty((len(turn), _MAX_MOVES), np.uint16)
+    code = core.tb_legal_batch(boards.ctypes.data, turn.ctypes.data, len(turn), moves.ctypes.data)
+    if code:
+        raise ValueError(f"board {-code - 1} is not a position")
+    return moves
 
 
 def move_to_text(move: int) -> str:

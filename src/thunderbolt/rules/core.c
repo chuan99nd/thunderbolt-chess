@@ -665,6 +665,33 @@ int tb_unpack(Pos *p, const uint8_t *in, size_t avail) {
 }
 
 /*
+ * The legal moves of n boards, each 90 piece codes and a side to move: row i
+ * of `moves` holds TB_MAX_MOVES entries, those left over are 65535. Returns 0,
+ * or -(i + 1) when board i is not a position. Keeps no state between calls.
+ */
+int64_t tb_legal_batch(const uint8_t *boards, const uint8_t *turn, uint64_t n, uint16_t *moves) {
+    Pos *p = calloc(1, sizeof(Pos));
+    if (!p) return -(int64_t)(n + 1);
+    int64_t failed = 0;
+    for (uint64_t i = 0; i < n && !failed; i++, moves += TB_MAX_MOVES) {
+        int kings[2] = {0, 0}, count = 0;
+        memcpy(p->board, boards + i * 90, 90);
+        for (int sq = 0; sq < 90; sq++) {
+            uint8_t pc = p->board[sq];
+            if (TYPE(pc) == KING) p->king[COLOR(pc)] = (uint8_t)sq, kings[COLOR(pc)]++;
+        }
+        p->turn = turn[i];
+        if (turn[i] > 1 || kings[RED] != 1 || kings[BLACK] != 1 || finish_root(p, 0, 1))
+            failed = -(int64_t)(i + 1);
+        else
+            count = tb_legal_moves(p, moves);
+        for (int k = count; k < TB_MAX_MOVES; k++) moves[k] = 65535;
+    }
+    free(p);
+    return failed;
+}
+
+/*
  * Finds where each packed position starts in a blob of them laid end to
  * end. Writes count + 1 offsets and returns count; -1 when the blob does not
  * end on a boundary, -2 when it holds more than `max` positions.

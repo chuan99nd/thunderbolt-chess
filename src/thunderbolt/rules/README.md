@@ -10,8 +10,8 @@ rule).
 
 | File | Contents |
 | --- | --- |
-| `core.c` | all the logic: board, tables, move generation, make and unmake, adjudication, perft; and the bulk interface: packed positions and the replay of stored games |
-| `__init__.py` | builds and loads the core; the `Position` class |
+| `core.c` | all the logic: board, tables, move generation, make and unmake, adjudication, perft; and the bulk interface: packed positions, the replay of stored games, legal moves of a batch |
+| `__init__.py` | builds and loads the core; the `Position` class; `legal_moves` for a batch of boards |
 | `_build/` | compiled cores, git-ignored, one per source hash |
 
 ## Conventions
