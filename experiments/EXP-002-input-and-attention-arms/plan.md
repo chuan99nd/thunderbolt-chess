@@ -2,7 +2,7 @@
 
 - **Kind:** confirmatory
 - **Author / date:** agent, at the owner's request · 2026-12-30
-- **Plan committed at:** (filled in right after the commit)
+- **Plan committed at:** `879ce2e`
 - **Status of this plan:** **proposed.** The owner asked for the plan and
   for the arms to be built and checked against it. Nothing is trained until
   the owner has confirmed the choices marked *owner* in section 8.
