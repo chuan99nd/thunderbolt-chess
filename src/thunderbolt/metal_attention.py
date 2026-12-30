@@ -8,8 +8,8 @@ softmax maximum and sum; the backward pass recomputes the table in tiles of
 8 x 8 that never leave the registers.
 
 Query, key and value are one product instead of three, and stay in the one
-array it writes. Linear layers multiply by a transposed copy of their weight,
-which PyTorch reads faster than the weight itself (section 8).
+array it writes. Linear layers read their weight in the order it lies in
+memory, forward and backward (section 8).
 
 :func:`fast_layers` puts these in a network while it trains. The network's
 own code is unchanged, is what plays, and stays the reference.
@@ -224,10 +224,29 @@ def attention(joined: torch.Tensor, heads: int) -> torch.Tensor:
     return _Attention.apply(joined, heads)
 
 
+class _Linear(torch.autograd.Function):
+    """Each product reads the weight in the order it lies in memory: forward a transposed copy,
+    backward the weight itself. Left to autograd, the backward pass would read the copy."""
+
+    @staticmethod
+    def forward(
+        ctx: Any, x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor
+    ) -> torch.Tensor:
+        rows = x.reshape(-1, x.shape[-1])
+        ctx.save_for_backward(rows, weight)
+        return torch.addmm(bias, rows, weight.T.contiguous()).view(*x.shape[:-1], -1)
+
+    @staticmethod
+    @torch.autograd.function.once_differentiable
+    def backward(ctx: Any, gradient: torch.Tensor) -> tuple[torch.Tensor, ...]:
+        rows, weight = ctx.saved_tensors
+        g = gradient.reshape(-1, gradient.shape[-1])
+        return (g @ weight).view(*gradient.shape[:-1], -1), (rows.T @ g).T, g.sum(0)
+
+
 def linear(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor) -> torch.Tensor:
-    """``F.linear``, reading the weight in the order it lies in memory."""
-    product = torch.addmm(bias, x.flatten(0, -2), weight.T.contiguous())
-    return product.view(*x.shape[:-1], -1)
+    """``F.linear``, faster on a Mac's GPU."""
+    return _Linear.apply(x, weight, bias)
 
 
 def _attention_layer(layer: Any, x: torch.Tensor) -> torch.Tensor:

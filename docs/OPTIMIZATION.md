@@ -67,6 +67,7 @@ what was kept before it.
 
 | 4 | `tiled_attention=1` (D-044), beside 256 per pass | 1.16 | 1.17–1.19 on the network's passes alone (section 6); loader and optimizer are not sped up |
 | 5 | linear layers that move less memory, under the same `tiled_attention` setting: query, key and value as one product that the attention kernel reads where it lies, and weights read in memory order | 1.045 | 1.053–1.057 on the network's passes alone (section 8). Judged as one change: they add no setting, and the second alone gave 1.02 |
+| 6 | the correction of step 5 below, against the version before step 5 | 1.05 | step 5 as built gave 1.034: autograd's backward pass read the transposed copy against its order. The exploratory version had its own backward pass |
 
 Not candidates: float16 and bfloat16 change the arithmetic, and gave under
 10% in the exploratory table of [COMPUTE.md](COMPUTE.md) section 4.
@@ -88,6 +89,7 @@ Not candidates: float16 and bfloat16 change the arithmetic, and gave under
 | 2026-12-30 | both against the plain step, afresh | — | **1.472 [1.469, 1.480]** | hold | confirmed | `20261230T071740518155-benchmark-9359744` |
 | 2026-12-30 | linear layers forward by `addmm` | — | 1.018 on the network's passes | gradient holds | dropped | exploratory, no record |
 | 2026-12-30 | own kernel for the weight gradient of linear layers | — | 1.001 on the network's passes | gradient holds | dropped | exploratory, no record |
+| 2026-12-30 | linear layers that move less memory (step 5), as first built | 1.045 | 1.034 [1.033, 1.036] | hold; gradient error 2.0e-7; memory 1.1 GB | below the prediction, explained and corrected in step 6 | `20261230T074811304532-benchmark-126733d` |
 
 The ratio of a row is against what was kept before it. Runs are on the
 laptop, 12 to 24 blocks of 3 or 4 steps, about a minute each: they say
