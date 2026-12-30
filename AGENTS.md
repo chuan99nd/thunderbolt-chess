@@ -42,7 +42,7 @@ Read on demand:
 | create, mix or load training data | [data/README.md](data/README.md) |
 | add or change a model version; keep, name or load trained weights | [models/README.md](models/README.md) |
 | pick the next piece of work | [docs/ROADMAP.md](docs/ROADMAP.md) |
-| make or revisit a design choice | [docs/DECISIONS.md](docs/DECISIONS.md), [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) |
+| make or revisit a design choice | [docs/DECISIONS.md](docs/DECISIONS.md), [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md), [docs/HYPOTHESES.md](docs/HYPOTHESES.md) |
 | meet an unfamiliar term | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
 | plan a phase, or retry something that may have been tried | [lessons/](lessons/README.md) |
 
@@ -55,6 +55,7 @@ alone:
 2. New design choice → follow the process in
    [docs/DECISIONS.md](docs/DECISIONS.md) (consistency check, entry, index
    row). New unknown → add to [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).
+   New prediction or assumption → a row in [docs/HYPOTHESES.md](docs/HYPOTHESES.md).
 3. Experiment touched → update its folder and its `REGISTRY.md` row.
    Model changed → a new version folder; weights worth keeping → register
    them ([models/README.md](models/README.md)).
@@ -140,9 +141,9 @@ uv run ruff format               # format
 - Be candid with the owner. No flattery: say when an idea is unproven,
   costly or wrong, and when a request cannot be delivered as asked.
 - IDs are stable and never reused: `INV-n` invariants, `D-nnn` decisions,
-  `Q-nnn` open questions, `EXP-nnn` experiments, `R-nnn` reports,
-  `LOT-nnn` data lots, `REC-nnn` data recipes, `MDL-nnn` models, and
-  `C-nnn`/`L-nnn` in `lessons/`.
+  `Q-nnn` open questions, `H-nnn` hypotheses, `A-nnn` assumptions,
+  `EXP-nnn` experiments, `R-nnn` reports, `LOT-nnn` data lots, `REC-nnn`
+  data recipes, `MDL-nnn` models, and `C-nnn`/`L-nnn` in `lessons/`.
 - Python 3.12, `uv`, `pytest`, `ruff`. Type hints on public functions.
 - Work directly on `main`; no feature branches. When a piece of work is
   done and tests and lint pass, commit it yourself without asking (D-014).

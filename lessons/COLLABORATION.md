@@ -265,3 +265,16 @@ changed for the owner to rule on.
 
 *Alone? No — the agent saw nothing wrong in it. Proven? No. Cost: a stop at
 every failing test. → INV-14, D-039*
+
+## C-022 — "Then which one is the source of truth?"
+
+The owner asked where the project's hypotheses were kept. They were spread
+over decisions, a plan and a list in STATE.md that claimed to be complete
+and was not. The agent proposed one table with each prediction and its
+status. The owner asked which copy would then be the source of truth; the
+agent saw that both columns were copies, the fault L-007 describes, and cut
+the table down to topics and links.
+
+*Alone? No — the agent had proposed the copies. Proven? No: whether the
+index stays complete is untested beyond what its test can see. Cost: one
+more file to keep. → D-040*

@@ -41,6 +41,7 @@ def test_core_files_exist():
         "docs/ROADMAP.md",
         "docs/DECISIONS.md",
         "docs/OPEN_QUESTIONS.md",
+        "docs/HYPOTHESES.md",
         "docs/GLOSSARY.md",
         "experiments/REGISTRY.md",
         "experiments/_template/plan.md",
@@ -94,8 +95,9 @@ def test_referenced_ids_are_defined():
         set(re.findall(r"^## (INV-\d+)\b", read("docs/INVARIANTS.md"), re.M))
         | set(re.findall(r"^## (D-\d{3})\b", read("docs/DECISIONS.md"), re.M))
         | set(re.findall(r"^\| (Q-\d{3}) \|", read("docs/OPEN_QUESTIONS.md"), re.M))
+        | set(re.findall(r"^\| ([HA]-\d{3}) \|", read("docs/HYPOTHESES.md"), re.M))
     )
-    reference = re.compile(r"\b(INV-\d+|D-\d{3}|Q-\d{3})\b")
+    reference = re.compile(r"\b(INV-\d+|[DQHA]-\d{3})\b")
     undefined = sorted(
         {
             f"{md.relative_to(ROOT)}: {ref}"
@@ -153,6 +155,30 @@ def test_decision_log_is_coherent():
         if "**Consistency:**" not in entries[decision]:
             problems.append(f"{decision}: no Consistency line")
     assert not problems, f"decision log problems: {problems}"
+
+
+def test_hypotheses_index_covers_labelled_predictions_and_experiments():
+    # D-040: the index links to every decision that predicts an effect and
+    # names every experiment. It cannot see a prediction without the label.
+    index = re.findall(
+        r"^\| ([HA]-\d{3}) \| [^|]+ \| ([^|]+) \| ([^|]+) \|$", read("docs/HYPOTHESES.md"), re.M
+    )
+    ids = [row[0] for row in index]
+    assert len(set(ids)) == len(ids), f"duplicate hypothesis or assumption IDs: {ids}"
+
+    # The label opens a list item; the entry-format text only quotes it.
+    entries = re.findall(
+        r"^## (D-\d{3}) .*?\n(.*?)(?=^## |\Z)", read("docs/DECISIONS.md"), re.M | re.S
+    )
+    predicting = {
+        d for d, body in entries if re.search(r"^- \*\*Prediction \(INV-12\)", body, re.M)
+    }
+    sources = set(re.findall(r"D-\d{3}", " ".join(row[1] for row in index)))
+    assert predicting <= sources, f"predictions not indexed: {sorted(predicting - sources)}"
+
+    experiments = set(re.findall(r"^\| (EXP-\d{3}) \|", read("experiments/REGISTRY.md"), re.M))
+    testing = set(re.findall(r"EXP-\d{3}", " ".join(row[2] for row in index)))
+    assert experiments == testing, f"experiments not matched: {sorted(experiments ^ testing)}"
 
 
 def test_data_manifests_are_consistent():

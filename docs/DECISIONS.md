@@ -50,6 +50,7 @@ Read this table before recording any decision. One row per entry; the
 | D-037 | A model is a named, semantically versioned folder in `models/` holding its own frozen code, metadata and README; one shared interface in the package; INV-10 gains an exception (narrows D-024) | invariant | accepted |
 | D-038 | The dashboard is a small local web server over the files of the checkout; published runs are one folder each, so machines merge by git (narrows D-006) | project | accepted |
 | D-039 | INV-14 added: a failing test is explained to the owner and asked about, never edited to pass | invariant | accepted |
+| D-040 | `docs/HYPOTHESES.md` indexes every hypothesis and assumption by link; it is never their source | project | accepted |
 
 Status values: `accepted`, `provisional` (in force; revisit at the stated
 point), `superseded by D-nnn`. Either of the first two may be followed by
@@ -104,6 +105,10 @@ Consistency:      vision points, invariants and decisions it touches;
 ```
 
 ## Entry format
+
+An entry that expects an effect says so on a line that starts with
+`**Prediction (INV-12)`, and gets a row in [HYPOTHESES.md](HYPOTHESES.md)
+(D-040).
 
 Append-only below this line. Keep entries short.
 
@@ -1212,3 +1217,29 @@ Append-only below this line. Keep entries short.
   use); INV-2: the explanation cites the failure. D-014: an agent still
   commits on its own when tests pass, but not after changing a failing
   test without approval. No conflict.
+
+## D-040 — An index of hypotheses and assumptions, not a second home
+
+- **Date:** 2026-12-30 · **By:** owner (asked in chat why hypotheses were
+  scattered and which copy would be the source of truth, then approved the
+  reduced form); design by agent.
+- **Decision:** [HYPOTHESES.md](HYPOTHESES.md) lists every hypothesis
+  (`H-nnn`) and every assumption work rests on (`A-nnn`): a topic, a link to
+  the source, and what tests it. Predicted numbers, status and results stay
+  at their sources. It replaces the hand-kept list in STATE.md. A decision
+  that predicts an effect uses the label `**Prediction (INV-12)`, and a test
+  checks that every such decision and every experiment is in the index.
+- **Why:** INV-2, INV-3 and INV-12 say where a belief is written, and none
+  gave a way to find it again. STATE.md claimed to list everything tagged
+  `UNVERIFIED` and lacked the predictions of D-022, D-031, D-034, D-035 and
+  D-036.
+- **Rejected:** columns for the prediction and its status (the agent's first
+  proposal: copies that go stale, L-007); moving hypotheses out of the
+  entries that explain them.
+- **Cost, stated plainly:** one more file and one more hand-off step, while
+  L-005 warns that process is ahead of evidence. The test cannot see a
+  prediction written in prose without the label, nor a missing assumption.
+- **Consistency:** D-017, item 3 (a fact is stated once and linked): kept,
+  since the index holds topics and links. INV-3, INV-12: unchanged. D-001:
+  STATE.md stays the source for where the project stands. No registered
+  result exists. No conflict.

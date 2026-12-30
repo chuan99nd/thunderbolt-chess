@@ -4,7 +4,7 @@ The single source of truth for where the project stands. Read it first, update
 it last. Keep it to one screen: history belongs in git, detail in the linked
 files.
 
-**Last updated:** 2026-12-29
+**Last updated:** 2026-12-30
 **Phase:** 1 — Instruments, started at the owner's instruction; the Phase 0
 exit gate (the owner's review of vision and invariants) is still open
 
@@ -54,6 +54,7 @@ repeated here.
 
 | Date | What | Evidence |
 | --- | --- | --- |
+| 2026-12-30 | Hypotheses and assumptions indexed in [HYPOTHESES.md](HYPOTHESES.md) (D-040) | `tests/test_repo_integrity.py` |
 | 2026-12-29 | Rules engine agrees with the reference on moves and game end, chase excepted | `uv run pytest` and `uv run pytest -m slow`, 2026-12-29 |
 | 2026-12-29 | Rules engine speed, exploratory: 84.5 M perft leaf nodes/s (median of 5, range 84.0–85.5), laptop | perft 5 from the start position, release build, 2026-12-29; no run record |
 | 2026-12-29 | LOT-001: 10,000 Pikafish games, 1.72 M positions, 6.9 MB, 2.9 CPU-hours on the laptop | `data/manifests/lots/LOT-001-pikafish-pilot.yaml`, commit `762380f` |
@@ -63,18 +64,5 @@ repeated here.
 
 ## Known unverified statements
 
-Everything tagged `UNVERIFIED` in the docs, to be cleared in Phase 1–2:
-
-- `sigma_game ≈ 0.4` and the game-count table ([METHODOLOGY.md](METHODOLOGY.md)).
-- Colab burn rates per GPU, and tax/card markup at checkout
-  ([COMPUTE.md](COMPUTE.md), Q-007). Prices themselves are verified.
-- Whether `ncu` and CPU hardware counters work on Colab
-  ([MONITORING_PLAN.md](MONITORING_PLAN.md), step M9).
-- Plies per game and effective FLOP/s used in the worked budget estimate
-  ([COMPUTE.md](COMPUTE.md) section 7).
-- Perft depth 5 from the start position ([GLOSSARY.md](GLOSSARY.md)).
-- Engine labelling as the cheapest data route
-  ([OPEN_QUESTIONS.md](OPEN_QUESTIONS.md), Q-003).
-- Which federation's chase rules the reference follows; a C compiler on
-  Colab; and that rules-engine speed matters to strength per compute
-  (D-019, D-020, D-021).
+Hypotheses and assumptions are indexed in [HYPOTHESES.md](HYPOTHESES.md),
+with their sources and what tests them.

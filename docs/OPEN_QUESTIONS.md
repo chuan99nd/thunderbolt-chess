@@ -22,6 +22,8 @@ it alone.
 | Q-011 | Where the model store is backed up, if anywhere | owner | before the first model that cost money to train |
 | Q-012 | Architecture of the board-transformer baseline: input encoding, block, output heads, loss, size | resolved → D-030, D-031, D-032, D-034, D-035, D-036 | — |
 | Q-013 | Protocol for ablations: primary metric while Elo cannot be registered, arms and seeds the budget allows | agent proposes, owner confirms | before the first ablation plan |
+| Q-014 | Does training on the teacher's own positions leave the model weak in the positions its own play reaches? | agent proposes | before the first lot after LOT-002 |
+| Q-015 | Do gains measured without search hold once a search uses the network? | agent proposes | before a design is chosen for Phase 4 |
 
 ## Notes
 
@@ -176,3 +178,20 @@ ablations on proxies now, labelled exploratory, and confirm the
 survivors by Elo later; or wait for the arena. Also open: how many arms
 and seeds, given that each arm's learning rate is retuned and that
 tuning counts against the budget (Q-008 asks the same for seeds alone).
+
+### Q-014 — Positions the model reaches by itself
+
+LOT-002 holds positions from a strong engine playing itself. A weak model
+soon leaves them, through mistakes that engine does not make, and nothing
+in the lot shows it what to do there. That this costs strength here is
+`UNVERIFIED`. Possible check: label positions from the model's own games
+with the same teacher and compare policy and value loss on them with the
+loss on the validation split, at matched game phase.
+
+### Q-015 — From policy play to search
+
+EXP-001 and the planned arms play the policy's first choice, one evaluation
+per move. A search leans on the value output as well, so an arm that wins
+without search may gain nothing with it, or the reverse (`UNVERIFIED`).
+Possible check: replay the match of a winning arm against its baseline with
+the same search and the same number of evaluations per move on both sides.
