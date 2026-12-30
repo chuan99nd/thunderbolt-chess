@@ -29,9 +29,9 @@ exit gate (the owner's review of vision and invariants) is still open
 2. Rules engine: implement perpetual chase and test it against the
    reference (D-020, L-009).
 3. The baseline pair is EXP-001 on REC-001 and REC-002: 3 seeds per arm, so 6 models (D-043), about
-   10 laptop hours. The owner said to train by the plan (2026-12-30). Tuned: 3e-3 for both arms. **The six trainings run since 2026-12-30 17:29** at `8356aad`, about 9 hours, from the worktree `runs/worktree-exp-001`; log `runs/train-exp-001.log`.
-   If they stopped, go on with, in that worktree: `caffeinate -is .venv/bin/python scripts/train.py experiments/EXP-001-baseline-pair/config.yaml --all --runs ../../runs`.
-   Queued behind them: the cheap look of Q-016, twelve short sweeps, about 45 minutes; `runs/queue-h018.sh`, log `runs/queue-h018.log`. It gives up if the six stop before they are done: start it again after them.
+   10 laptop hours. The owner said to train by the plan (2026-12-30). Tuned: 3e-3 for both arms. **The six trainings are stopped, by the owner's word, 2026-12-30 18:15.** `plain-s1` is saved at step 11,000 of 24,000 (`runs/20261230T102902976432-train-8356aad/last.pt`); the other five have not begun. They ran at `8356aad` from the worktree `runs/worktree-exp-001`, which must stay as it is; about 8.5 hours are left. Do not start them again without the owner's word.
+   To go on, in that worktree: `caffeinate -is .venv/bin/python scripts/train.py experiments/EXP-001-baseline-pair/config.yaml --all --runs ../../runs`.
+   Not started, its queue stopped too: the cheap look of Q-016, twelve short sweeps, about 45 minutes; `runs/queue-h018.sh`, log `runs/queue-h018.log`. It runs only once all six are done.
    Then publish the records and register `final.pt` of each. Matches wait for items 2 and 4.
 4. The frozen opening suite; the round-robin fit; a measured `sigma_game`.
 5. Rules engine speed: paused until a search exists (D-042).
