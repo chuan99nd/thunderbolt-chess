@@ -61,6 +61,8 @@ def test_the_page_finds_every_part_of_the_documents_it_shows(url: str) -> None:
     assert data["experiments"][0]["checks"]["all"] > 0
     for asset in ("/", "/app.js", "/style.css", "/doc/docs/STATE.md", "/doc/models"):
         assert get(url + asset)
+    for icon in ("/icon.svg", "/favicon.svg"):
+        assert get(url + icon).startswith(b"<svg")
 
 
 def test_a_run_is_shown_with_its_bad_samples_counted(url: str, runs: Path) -> None:

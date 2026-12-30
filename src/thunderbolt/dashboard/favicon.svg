@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512">
+  <!-- icon.svg for a browser tab: the same head and crack, without the brush texture and ring that blur at 16 px. -->
+  <defs>
+    <clipPath id="l"><path d="M350-20 150 312h82L150 572H0V-20z"/></clipPath>
+    <clipPath id="r"><path d="M362-20 280 236h82L162 572h350V-20z"/></clipPath>
+    <g id="head">
+      <rect x="88" y="24" width="60" height="100" rx="28"/><rect x="364" y="24" width="60" height="100" rx="28"/>
+      <rect x="16" y="208" width="480" height="128" rx="32"/><rect x="48" y="84" width="416" height="396" rx="112"/>
+    </g>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="#f4f0e6"/>
+  <g clip-path="url(#l)" fill="#a5a39c"><use xlink:href="#head"/></g>
+  <g clip-path="url(#r)" fill="#15161a"><use xlink:href="#head"/></g>
+  <rect x="112" y="136" width="72" height="80" rx="28" fill="#15161a"/>
+  <rect x="348" y="136" width="72" height="80" rx="28" fill="#f4f0e6"/>
+</svg>

@@ -38,6 +38,8 @@ _PAGE = {
     "/app.js": ("app.js", "text/javascript"),
     "/vi.js": ("vi.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
+    "/icon.svg": ("icon.svg", "image/svg+xml"),
+    "/favicon.svg": ("favicon.svg", "image/svg+xml"),
 }
 _READABLE = {".md", ".yaml", ".py"}
 _CURVE_POINTS = 800
@@ -320,6 +322,7 @@ def _document(repo: Path, relative: str) -> str:
         body = f"<pre>{html.escape(text)}</pre>"
     return (
         '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/style.css">'
+        '<link rel="icon" type="image/svg+xml" href="/favicon.svg">'
         f"<title>{html.escape(str(name))}</title>"
         f'<main class="prose doc"><p><a href="/">← Dashboard</a> · {html.escape(str(name))}</p>'
         f"{body}</main>"

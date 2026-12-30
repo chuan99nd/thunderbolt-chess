@@ -29,6 +29,7 @@ h3 { font-size: 16px; margin: 24px 0 6px; }
 .lead { margin: 0 0 16px; max-width: 72ch; color: var(--ink-2); }
 .note { margin: 8px 0; color: var(--ink-2); font-size: 13px; max-width: 90ch; }
 .bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.logo { display: block; margin-right: -10px; }
 .bar nav { display: flex; flex-wrap: wrap; gap: 14px; flex: 1; }
 .bar nav a { color: var(--ink-2); text-decoration: none; }
 .bar nav a:hover { color: var(--ink); }

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512" role="img" aria-label="Thunderbolt">
+  <!-- Ink wash: a robot's head that is a xiangqi piece, half ink and half paper, split by a bolt of bare paper. -->
+  <defs>
+    <clipPath id="l"><path d="M340-20 180 304h68L172 572H0V-20z"/></clipPath>
+    <clipPath id="r"><path d="M340-20 264 248h68L172 572h340V-20z"/></clipPath>
+    <!-- ragged brush edge, with dry streaks where the brush ran out of ink -->
+    <filter id="ink" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="3" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="15" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".007 .075" numOctaves="4" seed="9"/>
+      <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -7 0 0 0 5.6" result="dry"/>
+      <feComposite in="d" in2="dry" operator="in"/>
+    </filter>
+    <filter id="edge" x="-10%" y="-10%" width="120%" height="120%" filterUnits="userSpaceOnUse">
+      <feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="3" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="15" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <!-- diluted ink pooling unevenly -->
+    <filter id="wash" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".011" numOctaves="4" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="20" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.2 0 0 0 -.35" result="pool"/>
+      <feComposite in="d" in2="pool" operator="in"/>
+    </filter>
+    <g id="head">
+      <path d="M142 60h28v80h-28zM342 60h28v80h-28z"/><circle cx="156" cy="56" r="24"/><circle cx="356" cy="56" r="24"/>
+      <rect x="26" y="220" width="460" height="112" rx="28"/><rect x="62" y="88" width="388" height="376" rx="112"/>
+    </g>
+    <!-- a brushed ring, thick then thin -->
+    <path id="ring" fill-rule="evenodd" d="M256 104a172 172 0 1 0 .1 0zM262 118a160 158 0 1 1-.1 0z"/>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="#f4f0e6"/>
+  <g filter="url(#wash)"><g clip-path="url(#l)" fill="#15161a" opacity=".36"><use xlink:href="#head"/></g></g>
+  <g filter="url(#ink)">
+    <g clip-path="url(#l)" fill="#15161a"><use xlink:href="#ring"/><circle cx="156" cy="56" r="24"/><rect x="146" y="164" width="52" height="66" rx="22"/></g>
+    <path d="M286 92 184 298h66L206 456" fill="none" stroke="#15161a" stroke-width="9" stroke-linejoin="round"/>
+    <g clip-path="url(#r)" fill="#15161a"><use xlink:href="#head"/></g>
+  </g>
+  <g fill="#f4f0e6" filter="url(#edge)"><g clip-path="url(#r)"><use xlink:href="#ring"/></g><rect x="314" y="164" width="52" height="66" rx="22"/></g>
+</svg>
