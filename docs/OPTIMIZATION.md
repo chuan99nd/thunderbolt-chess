@@ -24,6 +24,10 @@ The general rules for judging a change are in
    way.
 7. **Measure the chosen setting afresh** against the reference. The best of
    several is partly luck.
+8. **Before writing that nothing is left**, split the largest part, forward
+   and backward apart, and compare each piece with the best rate seen on
+   this machine for that kind of work. A piece far below it stays open
+   (L-017).
 
 ## 2. Metric, guardrails and rule for training
 

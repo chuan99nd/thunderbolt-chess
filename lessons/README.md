@@ -27,6 +27,7 @@ outside the project can read it.
 | [L-014](L-014-two-minutes-against-110-hours.md) | An assumed speed shaped a plan that two minutes could have checked | measured once |
 | [L-015](L-015-time-the-whole-job.md) | The fault was assumed from a part; the whole job said otherwise | measured |
 | [L-016](L-016-faster-to-train-slower-to-play.md) | A change that trained faster would have played slower | measured, exploratory |
+| [L-017](L-017-an-explanation-is-not-a-limit.md) | "What is left cannot be gained" was an explanation, not a measurement | measured, exploratory |
 
 ## Writing a lesson
 

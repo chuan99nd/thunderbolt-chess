@@ -294,3 +294,16 @@ COMPUTE.md section 4*
 
 *2026-12-30, later: measured. 27% faster with the same gradient, 37% of the
 ceiling; the rest is mostly work that counts no FLOPs. → D-043, L-015*
+
+## C-024 — "Keep optimising, I know there is more"
+
+The agent had made training 27% faster and written that the rest could not
+be had without changing the model or the precision. The owner did not accept
+it and named no particular idea. The agent split attention into its forward
+and backward passes, which it had not done, and found the backward pass
+taking ten times as long. Kernels of our own made the network's passes
+17–19% faster with the same gradient.
+
+*Alone? No — the agent had closed the subject. Proven? No: exploratory, the
+whole step not yet timed. Cost: about 100 lines of Metal to
+maintain if the owner takes them. → L-017, OPTIMIZATION.md section 6*
