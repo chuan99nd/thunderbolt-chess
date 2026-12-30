@@ -1,0 +1,45 @@
+# What scripts/train.py runs for EXP-002; the reasons are in plan.md.
+# Not ready to run: the rates are not tuned and the code hashes not pinned (plan.md section 8).
+experiment: EXP-002
+arms:  # each arm is a model version; the control is the plain arm of EXP-001
+  planes:
+    model: board-transformer/2.0.0
+    recipe: REC-001@764ebd6b8e5a
+    learning_rate: null
+  bias-table:
+    model: board-transformer/1.1.0
+    recipe: REC-001@764ebd6b8e5a
+    learning_rate: null
+    execution: {tiled_attention: false}  # the kernels take no bias (D-044)
+  bias-generated:
+    model: board-transformer/1.2.0
+    recipe: REC-001@764ebd6b8e5a
+    learning_rate: null
+    execution: {tiled_attention: false}
+  reply:
+    model: board-transformer/1.3.0
+    recipe: REC-001@764ebd6b8e5a
+    learning_rate: null
+    training: {steps: 23729, reply_weight: 0.15}  # equal training FLOPs (plan.md section 3)
+training:  # as EXP-001
+  steps: 24000
+  batch_size: 1024
+  warmup: 1000
+  weight_decay: 0.01
+  betas: [0.9, 0.999]
+  clip: 1.0
+execution:
+  device: mps
+  micro_batch: 256
+  tiled_attention: true
+scoring:
+  positions: 50000
+  seed: 1000000
+  every: 500
+  report_every: 50
+  snapshots: [16, 8, 4, 2, 1]
+tuning:
+  seed: 0
+  steps: 3000
+  rates: [0.001, 0.003, 0.01]
+seeds: [1, 2, 3]

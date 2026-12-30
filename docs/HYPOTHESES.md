@@ -43,10 +43,10 @@ A-016, A-017 and A-022. `—` in the last column means no test is planned.
 | H-011 | Move-sequence decoder against board transformer | [D-022](DECISIONS.md) | ELO, A-027 | — |
 | H-012 | NNUE with alpha-beta against the transformers | [D-022](DECISIONS.md) | ELO, A-028 | — |
 | H-013 | Gains measured without search carry over to play with search | [Q-015](OPEN_QUESTIONS.md) | ELO, A-029 | — |
-| H-014 | Input planes worked out by the rules, where each piece type can move for both sides, against the pieces alone | [MODEL_DESIGN.md](MODEL_DESIGN.md) section 3 | ELO, A-039, A-040 | — |
-| H-015 | A learned bias on attention for each pair of points against the absolute position embedding alone | [MODEL_DESIGN.md](MODEL_DESIGN.md) section 3 | ELO, A-025, A-041 | — |
-| H-016 | A second policy output trained on the opponent's reply and dropped in play against none | [MODEL_DESIGN.md](MODEL_DESIGN.md) section 3 | ELO, A-042 | — |
-| H-017 | An attention bias generated from the position against a learned table that is the same in every position | [MODEL_DESIGN.md](MODEL_DESIGN.md) section 3 | ELO, A-025, A-043 | — |
+| H-014 | Input planes worked out by the rules, where each piece type can move for both sides, against the pieces alone | [EXP-002 plan](../experiments/EXP-002-input-and-attention-arms/plan.md), section 2 | ELO, A-039, A-040 | EXP-002 |
+| H-015 | A learned bias on attention for each pair of points against the absolute position embedding alone | [EXP-002 plan](../experiments/EXP-002-input-and-attention-arms/plan.md), section 2 | ELO, A-025, A-041 | EXP-002 |
+| H-016 | A second policy output trained on the opponent's reply and dropped in play against none | [EXP-002 plan](../experiments/EXP-002-input-and-attention-arms/plan.md), section 2 | ELO, A-042 | EXP-002 |
+| H-017 | An attention bias generated from the position against a learned table that is the same in every position | [EXP-002 plan](../experiments/EXP-002-input-and-attention-arms/plan.md), section 2 | ELO, A-025, A-043 | EXP-002 |
 | H-018 | The learning rate picked by a short sweep, in a full training | [Q-016](OPEN_QUESTIONS.md) | A-018, A-044, A-045 | — |
 
 ## Arguments
