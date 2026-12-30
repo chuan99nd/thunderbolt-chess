@@ -221,6 +221,9 @@ Nothing here runs until every box is ticked. Most of it is not built.
       (`tests/test_compute.py`, 2026-12-29)
 - [ ] perpetual chase is implemented (D-020) and the frozen opening
       suite exists, built to exclude LOT-002 (INV-8)
+- [ ] every assumption H-001 and H-002 rest on holds, or the analysis no
+      longer needs it ([HYPOTHESES.md](../../docs/HYPOTHESES.md), D-041);
+      A-022 asks for a change to section 4
 - [ ] each run is longer than an hour, so the efficiency gate has passed
       on the laptop and its output is in `results/`
       ([MONITORING_PLAN.md](../../docs/MONITORING_PLAN.md) section 4)

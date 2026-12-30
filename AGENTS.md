@@ -42,7 +42,7 @@ Read on demand:
 | create, mix or load training data | [data/README.md](data/README.md) |
 | add or change a model version; keep, name or load trained weights | [models/README.md](models/README.md) |
 | pick the next piece of work | [docs/ROADMAP.md](docs/ROADMAP.md) |
-| make or revisit a design choice | [docs/DECISIONS.md](docs/DECISIONS.md), [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md), [docs/HYPOTHESES.md](docs/HYPOTHESES.md) |
+| make or revisit a design choice | [docs/DECISIONS.md](docs/DECISIONS.md), [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md), [docs/HYPOTHESES.md](docs/HYPOTHESES.md), [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) |
 | meet an unfamiliar term | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
 | plan a phase, or retry something that may have been tried | [lessons/](lessons/README.md) |
 
@@ -55,7 +55,7 @@ alone:
 2. New design choice → follow the process in
    [docs/DECISIONS.md](docs/DECISIONS.md) (consistency check, entry, index
    row). New unknown → add to [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).
-   New prediction or assumption → a row in [docs/HYPOTHESES.md](docs/HYPOTHESES.md).
+   New prediction → [docs/HYPOTHESES.md](docs/HYPOTHESES.md), with what it rests on in [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md). A result contradicts an assumption → mark it there and tell the owner.
 3. Experiment touched → update its folder and its `REGISTRY.md` row.
    Model changed → a new version folder; weights worth keeping → register
    them ([models/README.md](models/README.md)).

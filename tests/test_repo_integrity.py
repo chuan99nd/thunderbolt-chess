@@ -42,6 +42,7 @@ def test_core_files_exist():
         "docs/DECISIONS.md",
         "docs/OPEN_QUESTIONS.md",
         "docs/HYPOTHESES.md",
+        "docs/ASSUMPTIONS.md",
         "docs/GLOSSARY.md",
         "experiments/REGISTRY.md",
         "experiments/_template/plan.md",
@@ -95,7 +96,8 @@ def test_referenced_ids_are_defined():
         set(re.findall(r"^## (INV-\d+)\b", read("docs/INVARIANTS.md"), re.M))
         | set(re.findall(r"^## (D-\d{3})\b", read("docs/DECISIONS.md"), re.M))
         | set(re.findall(r"^\| (Q-\d{3}) \|", read("docs/OPEN_QUESTIONS.md"), re.M))
-        | set(re.findall(r"^\| ([HA]-\d{3}) \|", read("docs/HYPOTHESES.md"), re.M))
+        | set(re.findall(r"^\| (H-\d{3}) \|", read("docs/HYPOTHESES.md"), re.M))
+        | set(re.findall(r"^\| (A-\d{3})\b", read("docs/ASSUMPTIONS.md"), re.M))
     )
     reference = re.compile(r"\b(INV-\d+|[DQHA]-\d{3})\b")
     undefined = sorted(
@@ -157,28 +159,54 @@ def test_decision_log_is_coherent():
     assert not problems, f"decision log problems: {problems}"
 
 
-def test_hypotheses_index_covers_labelled_predictions_and_experiments():
-    # D-040: the index links to every decision that predicts an effect and
-    # names every experiment. It cannot see a prediction without the label.
-    index = re.findall(
-        r"^\| ([HA]-\d{3}) \| [^|]+ \| ([^|]+) \| ([^|]+) \|$", read("docs/HYPOTHESES.md"), re.M
-    )
-    ids = [row[0] for row in index]
-    assert len(set(ids)) == len(ids), f"duplicate hypothesis or assumption IDs: {ids}"
+def test_hypotheses_cover_predictions_and_experiments_and_rest_on_assumptions():
+    # D-040, D-041. It cannot see a prediction that lacks the label.
+    text = read("docs/HYPOTHESES.md")
+    cell = r" ([^|]+) \|"
+    rows = re.findall(rf"^\| (H-\d{{3}}) \|{cell * 4}$", text, re.M)
+    ids = [row[0] for row in rows]
+    assert ids and len(set(ids)) == len(ids), f"duplicate hypothesis IDs: {ids}"
+    argued = set(re.findall(r"H-\d{3}", " ".join(re.findall(r"^- \*\*(.+?)\*\*", text, re.M))))
+    assert argued == set(ids), f"no argument, or no row: {sorted(argued ^ set(ids))}"
+    unfounded = [row[0] for row in rows if not re.search(r"A-\d{3}", row[3])]
+    assert not unfounded, f"hypotheses that rest on no assumption: {unfounded}"
 
     # The label opens a list item; the entry-format text only quotes it.
     entries = re.findall(
         r"^## (D-\d{3}) .*?\n(.*?)(?=^## |\Z)", read("docs/DECISIONS.md"), re.M | re.S
     )
-    predicting = {
-        d for d, body in entries if re.search(r"^- \*\*Prediction \(INV-12\)", body, re.M)
-    }
-    sources = set(re.findall(r"D-\d{3}", " ".join(row[1] for row in index)))
-    assert predicting <= sources, f"predictions not indexed: {sorted(predicting - sources)}"
+    label = re.compile(r"^- \*\*Prediction \(INV-12\)", re.M)
+    predicting = {decision for decision, body in entries if label.search(body)}
+    # D-041 predicts how checks of assumptions come out, not a hypothesis.
+    missing = predicting - {"D-041"} - set(re.findall(r"D-\d{3}", " ".join(r[2] for r in rows)))
+    assert not missing, f"predictions not indexed: {sorted(missing)}"
 
     experiments = set(re.findall(r"^\| (EXP-\d{3}) \|", read("experiments/REGISTRY.md"), re.M))
-    testing = set(re.findall(r"EXP-\d{3}", " ".join(row[2] for row in index)))
+    testing = set(re.findall(r"EXP-\d{3}", " ".join(row[4] for row in rows)))
     assert experiments == testing, f"experiments not matched: {sorted(experiments ^ testing)}"
+
+
+def test_assumptions_have_a_check_and_verdicts_have_evidence():
+    # D-041: a verdict without evidence, or a row without a criterion, is not one.
+    text = read("docs/ASSUMPTIONS.md")
+    rows = re.findall(
+        r"^\| (A-\d{3})(?: †)? \| ([^|]*) \| ([^|]*) \| ([^|]*) \|([^|]*)\|$", text, re.M
+    )
+    ids = [row[0] for row in rows]
+    assert ids == list(dict.fromkeys(ids)), f"duplicate assumption IDs: {ids}"
+    assert len(ids) == len(re.findall(r"^\| A-\d{3}", text, re.M)), "a row is not in the format"
+    conflicts = set(re.findall(r"^\| \d{4}-\d\d-\d\d \| (A-\d{3}) \|", text, re.M))
+    problems = []
+    for assumption, statement, check, state, evidence in rows:
+        if not statement.strip() or not check.strip():
+            problems.append(f"{assumption}: no statement or no check")
+        if state not in {"`untested`", "`holds`", "`fails`", "`inconclusive`"}:
+            problems.append(f"{assumption}: unknown state {state}")
+        elif state != "`untested`" and not evidence.strip():
+            problems.append(f"{assumption}: a verdict without evidence")
+        if state == "`fails`" and assumption not in conflicts:
+            problems.append(f"{assumption}: fails, with no row under Conflicts")
+    assert not problems, f"assumption problems: {problems}"
 
 
 def test_data_manifests_are_consistent():

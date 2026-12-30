@@ -1,63 +1,82 @@
-# Hypotheses and assumptions: an index
+# Hypotheses: table of contents
 
-Where to find everything this project believes and has not settled. **This
-file is an index, never the source** (D-040). It holds no predicted number,
-no status and no result, because each has a home:
+Every hypothesis of the project, the assumptions it is argued from, and
+what tests it. The assumptions, how each is checked and whether it holds
+are in [ASSUMPTIONS.md](ASSUMPTIONS.md) (D-041).
+
+This file is the source for two things only: the **argument** that leads
+from assumptions to a hypothesis, and the links. Everything else has a home
+elsewhere, and if a row disagrees with it, the row is wrong (D-040):
 
 | What | Source of truth |
 | --- | --- |
-| what was expected when a choice was made, and why | the `D-nnn` entry |
+| what was expected when a choice was made, with its numbers | the `D-nnn` entry |
 | the hypothesis under test, its sample size and decision rule | the experiment's `plan.md` |
-| the measurements | the experiment's raw results |
-| the verdict | the experiment's `report.md` |
+| the measurements; the verdict | the experiment's raw results; its `report.md` |
+| whether an assumption holds, and the evidence | [ASSUMPTIONS.md](ASSUMPTIONS.md) |
 
-If a row disagrees with its source, the row is wrong. The last column says
-how far a row has come: `—` means no test is planned; an experiment's
-status and result are in its [REGISTRY.md](../experiments/REGISTRY.md) row;
-a check done outside an experiment is linked directly.
+**The gate.** No verdict is given on a hypothesis while an assumption it
+rests on is `untested`, `inconclusive` or `fails`. If one fails later, every
+hypothesis resting on it is argued again before its result is used.
 
-**Adding a row.** A new prediction, or an assumption that a plan rests on,
-gets a row in the same commit. IDs are never reused and rows are never
-deleted. Outside facts quoted from papers are not listed; they keep their
-`UNVERIFIED` tag where they are cited.
+**Adding a row.** In the same commit as the prediction. Name the
+assumptions first; one that is missing is added to ASSUMPTIONS.md with its
+check. IDs are never reused and rows are never deleted.
 
-## Hypotheses
+## Contents
 
-Claims about what makes a player stronger or cheaper.
+**ELO** stands for what every comparison by games rests on: A-001, A-015,
+A-016, A-017 and A-022. `—` in the last column means no test is planned.
 
-| ID | About | Source | Tested by |
-| --- | --- | --- | --- |
-| H-001 | Mirroring training samples left to right | [EXP-001 plan](../experiments/EXP-001-baseline-pair/plan.md), section 2 | EXP-001 |
-| H-002 | Spread between seeds of the control | [EXP-001 plan](../experiments/EXP-001-baseline-pair/plan.md), section 2 | EXP-001 |
-| H-003 | The control's size is enough to learn the game | [D-032](DECISIONS.md) | EXP-001 |
-| H-004 | The control is short of capacity, not of data | [EXP-001 plan](../experiments/EXP-001-baseline-pair/plan.md), section 5 | EXP-001 |
-| H-005 | Value trained on the teacher's score against the game's result | [D-031](DECISIONS.md) | — |
-| H-006 | Policy trained on the teacher's candidates against the move played | [D-035](DECISIONS.md) | — |
-| H-007 | Position encoding against other changes to the block | [D-034](DECISIONS.md) | — |
-| H-008 | The control against the Lc0 recipe | [D-034](DECISIONS.md) | — |
-| H-009 | What leaving out past positions and counters costs | [D-036](DECISIONS.md) | — |
-| H-010 | Colour symmetry built in against learned | [D-030](DECISIONS.md) | — |
-| H-011 | Move-sequence decoder against board transformer | [D-022](DECISIONS.md) | — |
-| H-012 | NNUE with alpha-beta against the transformers | [D-022](DECISIONS.md) | — |
-| H-013 | Gains measured without search carry over to play with search | [Q-015](OPEN_QUESTIONS.md) | — |
+| ID | About | Source | Rests on | Tested by |
+| --- | --- | --- | --- | --- |
+| H-001 | Mirroring training samples left to right | [EXP-001 plan](../experiments/EXP-001-baseline-pair/plan.md), section 2 | ELO, A-018, A-019, A-020, A-021 | EXP-001 |
+| H-002 | Spread between seeds of the control | [EXP-001 plan](../experiments/EXP-001-baseline-pair/plan.md), section 2 | A-001, A-015, A-016, A-017 | EXP-001 |
+| H-003 | The control's size is enough to learn the game | [D-032](DECISIONS.md) | A-016, A-017, A-030 | EXP-001 |
+| H-004 | The control is short of capacity, not of data | [EXP-001 plan](../experiments/EXP-001-baseline-pair/plan.md), section 5 | A-011, A-018, A-030 | EXP-001 |
+| H-005 | Value trained on the teacher's score against the game's result | [D-031](DECISIONS.md) | ELO, A-024 | — |
+| H-006 | Policy trained on the teacher's candidates against the move played | [D-035](DECISIONS.md) | ELO, A-010, A-023 | — |
+| H-007 | Position encoding against other changes to the block | [D-034](DECISIONS.md) | ELO, A-025 | — |
+| H-008 | The control against the Lc0 recipe | [D-034](DECISIONS.md) | ELO, A-025 | — |
+| H-009 | What leaving out past positions and counters costs | [D-036](DECISIONS.md) | ELO, A-026 | — |
+| H-010 | Colour symmetry built in against learned | [D-030](DECISIONS.md) | ELO, A-021 | — |
+| H-011 | Move-sequence decoder against board transformer | [D-022](DECISIONS.md) | ELO, A-027 | — |
+| H-012 | NNUE with alpha-beta against the transformers | [D-022](DECISIONS.md) | ELO, A-028 | — |
+| H-013 | Gains measured without search carry over to play with search | [Q-015](OPEN_QUESTIONS.md) | ELO, A-029 | — |
 
-## Assumptions
+## Arguments
 
-What plans, estimates and instruments rest on. If one is wrong, work built
-on it has to be redone.
+From the assumptions to the hypothesis, and what is left if one is wrong.
 
-| ID | About | Source | Tested by |
-| --- | --- | --- | --- |
-| A-001 | `sigma_game` and the game counts that follow from it | [METHODOLOGY.md](METHODOLOGY.md) section 2 | — |
-| A-002 | Plies per game and effective FLOP/s in cost estimates | [COMPUTE.md](COMPUTE.md) section 7 | — |
-| A-003 | Cost of the EXP-001 runs on the laptop | [EXP-001 plan](../experiments/EXP-001-baseline-pair/plan.md), sections 3 and 7 | — |
-| A-004 | Colab burn rates, tax and card markup | [COMPUTE.md](COMPUTE.md) section 4, [Q-007](OPEN_QUESTIONS.md) | — |
-| A-005 | `ncu` and CPU hardware counters on Colab | [MONITORING_PLAN.md](MONITORING_PLAN.md) section 7, step M9 | — |
-| A-006 | A C compiler on Colab | [D-019](DECISIONS.md) | — |
-| A-007 | Move generation is a material share of the cost of play | [D-021](DECISIONS.md) | — |
-| A-008 | Which federation's chase rules the reference follows | [D-020](DECISIONS.md) | — |
-| A-009 | Engine labelling as the cheapest data route | [Q-003](OPEN_QUESTIONS.md) | — |
-| A-010 | Proxy metrics follow Elo | [METHODOLOGY.md](METHODOLOGY.md) section 6 | — |
-| A-011 | The floor of the policy and value losses | [METHODOLOGY.md](METHODOLOGY.md) section 9 | — |
-| A-012 | Perft depth 5 from the start position | [GLOSSARY.md](GLOSSARY.md) | — |
-| A-013 | Training on the teacher's positions serves the model in its own | [Q-014](OPEN_QUESTIONS.md) | — |
+- **H-001.** The rules are the same in the mirror (A-021), so a mirrored
+  sample is correctly labelled; its image is rarely in the lot already
+  (A-019), so it is new data at no training FLOPs. New data can only help.
+  *Against it:* H-004. A model short of capacity gains little from more
+  data, so H-001 and H-004 cannot both be strongly true.
+- **H-002.** Same data, same model, same schedule: only the start and the
+  order differ, and a small model on many samples should end up close.
+  A-022 is not assumed here; this hypothesis is how it is measured.
+- **H-003.** If the code can fit at all (A-030), what remains between the
+  model and the game is its size.
+- **H-004.** The model passes over the data only a few times, so it cannot
+  have memorized it. A gap between training and validation says so only if
+  validation is independent (A-018), and a loss that stops falling means
+  capacity only if the labels are not already the limit (A-011).
+- **H-005.** One result labels every position of a game, however it was
+  lost; the teacher's score judges each position. If the score is the less
+  noisy label (A-024), equal compute learns more from it.
+- **H-006.** Where several moves are about equally good (A-023), one target
+  move calls the others wrong. If such positions are rare, there is nothing
+  to gain. Policy loss counts only as far as it follows Elo (A-010).
+- **H-007, H-008.** Read off published chess results; they stand only as far
+  as those carry over to this board and size (A-025).
+- **H-009.** The model cannot see repetition or the capture clock. That
+  costs strength only if they decide a material share of games (A-026).
+- **H-010.** Colours are interchangeable under the rules (A-021), so
+  learning it is capacity spent on something known.
+- **H-011.** The decoder has to rebuild the board from the moves before it
+  can judge it; that work costs FLOPs the encoder does not spend (A-027).
+- **H-012.** An incremental network is so much cheaper per position (A-028)
+  that a deep search outweighs a better single judgement. Also needs Q-010.
+- **H-013.** A search leans on the value output too (A-029), so an arm that
+  improves only the policy may not carry over.

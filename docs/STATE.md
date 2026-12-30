@@ -54,7 +54,7 @@ repeated here.
 
 | Date | What | Evidence |
 | --- | --- | --- |
-| 2026-12-30 | Hypotheses and assumptions indexed in [HYPOTHESES.md](HYPOTHESES.md) (D-040) | `tests/test_repo_integrity.py` |
+| 2026-12-30 | Hypotheses and assumptions indexed ([HYPOTHESES.md](HYPOTHESES.md)), every assumption with a check and a criterion ([ASSUMPTIONS.md](ASSUMPTIONS.md)) (D-040, D-041) | `tests/test_repo_integrity.py` |
 | 2026-12-29 | Rules engine agrees with the reference on moves and game end, chase excepted | `uv run pytest` and `uv run pytest -m slow`, 2026-12-29 |
 | 2026-12-29 | Rules engine speed, exploratory: 84.5 M perft leaf nodes/s (median of 5, range 84.0–85.5), laptop | perft 5 from the start position, release build, 2026-12-29; no run record |
 | 2026-12-29 | LOT-001: 10,000 Pikafish games, 1.72 M positions, 6.9 MB, 2.9 CPU-hours on the laptop | `data/manifests/lots/LOT-001-pikafish-pilot.yaml`, commit `762380f` |
@@ -64,5 +64,7 @@ repeated here.
 
 ## Known unverified statements
 
-Hypotheses and assumptions are indexed in [HYPOTHESES.md](HYPOTHESES.md),
-with their sources and what tests them.
+Hypotheses, the assumptions each rests on and what tests them:
+[HYPOTHESES.md](HYPOTHESES.md). Whether an assumption holds:
+[ASSUMPTIONS.md](ASSUMPTIONS.md). A hypothesis gets no verdict before those
+it rests on hold (D-041).

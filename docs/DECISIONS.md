@@ -50,7 +50,8 @@ Read this table before recording any decision. One row per entry; the
 | D-037 | A model is a named, semantically versioned folder in `models/` holding its own frozen code, metadata and README; one shared interface in the package; INV-10 gains an exception (narrows D-024) | invariant | accepted |
 | D-038 | The dashboard is a small local web server over the files of the checkout; published runs are one folder each, so machines merge by git (narrows D-006) | project | accepted |
 | D-039 | INV-14 added: a failing test is explained to the owner and asked about, never edited to pass | invariant | accepted |
-| D-040 | `docs/HYPOTHESES.md` indexes every hypothesis and assumption by link; it is never their source | project | accepted |
+| D-040 | `docs/HYPOTHESES.md` indexes every hypothesis and assumption by link; it is never their source | project | accepted; narrowed by D-041 |
+| D-041 | Every hypothesis names the assumptions it is argued from; each assumption has a check and a criterion fixed beforehand; no verdict on a hypothesis before they hold (narrows D-040) | project | accepted |
 
 Status values: `accepted`, `provisional` (in force; revisit at the stated
 point), `superseded by D-nnn`. Either of the first two may be followed by
@@ -1243,3 +1244,47 @@ Append-only below this line. Keep entries short.
   since the index holds topics and links. INV-3, INV-12: unchanged. D-001:
   STATE.md stays the source for where the project stands. No registered
   result exists. No conflict.
+
+## D-041 — Hypotheses are argued from assumptions, and assumptions are checked first
+
+- **Date:** 2026-12-30 · **By:** owner (asked in chat for a table of contents
+  of hypotheses, each derived from assumptions, missing ones added, and
+  assumptions checked strictly; then that base assumptions be the figures
+  that cannot be derived, such as hardware speed and prices, and that
+  experiments contradicting an assumption be marked and raised); design by
+  agent.
+- **Decision:** Narrows D-040.
+  1. [HYPOTHESES.md](HYPOTHESES.md) is the table of contents. It gains the
+     assumptions each hypothesis rests on and the argument from them, and is
+     the source of that argument.
+  2. [ASSUMPTIONS.md](ASSUMPTIONS.md) is the source of every assumption's
+     statement, check, criterion and verdict. The criterion is committed
+     before the check, and the whole 95% interval decides.
+  3. A hypothesis gets no verdict while an assumption it rests on does not
+     hold.
+  4. Assumptions have two layers: base quantities (hardware, prices,
+     constants of the game), and premises, which may follow from them. A
+     price or a speed keeps its value in [COMPUTE.md](COMPUTE.md); the
+     assumption says how far it is trusted.
+  5. A result that contradicts an assumption marks it `fails`, gets a row
+     under Conflicts with what rests on it, and is raised with the owner.
+  6. `scripts/check_assumptions.py` runs the checks that need no trained
+     model.
+- **Why:** a result read through a false assumption is wrong however
+  carefully it was measured, and nothing linked the two before.
+- **Prediction (INV-12)**, for the checks that can run today, written before
+  they did: A-003, A-012, A-018, A-019, A-023 and
+  A-031 to A-033 hold; A-002 fails because
+  the laptop is faster than assumed; A-007 fails, the network taking nearly
+  all of a move.
+- **Rejected:** one file for both (the contents page would drown in
+  criteria); an assumption without a number.
+- **Cost, stated plainly:** the gate can hold up a finished experiment, and
+  today it would hold up EXP-001: A-016 fails and most of the rest is
+  untested. The thresholds are the agent's judgement, not derived. L-005's
+  warning applies.
+- **Consistency:** INV-5 asks for validated instruments; this asks the same
+  of premises. INV-3: criteria before results. D-040: topics and links stay
+  links; the argument and the verdicts had no home and now have one. D-021:
+  A-007 is the check its revisit clause asks for, without search. No
+  registered result exists. No conflict.

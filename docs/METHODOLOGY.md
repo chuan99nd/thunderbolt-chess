@@ -18,7 +18,8 @@ replaced by measurements in Phase 1.
 3. **Smoke.** Run the whole pipeline at toy scale on the laptop (INV-9).
 4. **Run.** Execute exactly the plan. Record provenance (INV-6).
 5. **Analyse.** Apply the analysis the plan specified. Anything else is
-   labelled post-hoc.
+   labelled post-hoc. No verdict on a hypothesis before the assumptions it
+   rests on hold ([ASSUMPTIONS.md](ASSUMPTIONS.md), D-041).
 6. **Report.** Fill in `report.md`; list every deviation from the plan.
 7. **Register.** Update `experiments/REGISTRY.md` and `docs/STATE.md`.
 

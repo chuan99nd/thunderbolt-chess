@@ -41,6 +41,9 @@ Each figure and table names the script that produced it.
 - Instrument checks run (A/A, anchors) and their outcome.
 - Systematics examined (METHODOLOGY section 4) and what was found.
 - Anything surprising, and whether it was explained.
+- Assumptions this result contradicts: marked `fails` in
+  `docs/ASSUMPTIONS.md`, with a row under Conflicts, and raised with the
+  owner. "None" only after comparing.
 
 ## Examples
 
