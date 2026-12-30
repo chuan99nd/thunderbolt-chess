@@ -89,6 +89,16 @@ of 1.2.0); it holds for every other shared weight.
 - Both come from `thunderbolt.rules.legal_moves`, the one move generator;
   no second one is written. If it does not accept a board with the turn
   changed, the arm stops there and the owner is asked.
+
+  *Revised 2026-12-30, before any code of this version.* It does not: the
+  generator refuses a board on which the side that is not to move stands in
+  check, which is every position with the mover in check once the turn is
+  changed (663 of 8,192 validation positions, 8.1%). The owner chose to
+  give the generator an option that accepts such a board; without the
+  option it refuses as before. On such a board the opponent's moves include
+  the capture of the mover's general, so the general's point is 1 in the
+  plane of the piece that gives check. The option gets its own known-answer
+  tests (INV-5). The counts of this version do not change.
 - The network adds one term to the token embedding: a linear layer from the
   14 planes to width 128, without a bias, initialized to zero.
 - A position and its colour-swapped image still give the same input
