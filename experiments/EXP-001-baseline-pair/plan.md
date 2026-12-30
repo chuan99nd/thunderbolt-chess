@@ -1,7 +1,9 @@
 # EXP-001 — The baseline pair: the control board transformer, plain and mirrored
 
 - **Kind:** confirmatory
-- **Author / date:** agent, at the owner's request · 2026-12-29
+- **Author / date:** agent, at the owner's request · 2026-12-29; revised
+  2026-12-30, before any run: cost from a measured rate, 8 seeds, an
+  analysis that carries the variance between seeds (D-042)
 - **Plan committed at:** (commit hash, filled in right after committing this file)
 - **Status of this plan:** a draft for the owner. Sections 3, 4 and 7 hold
   choices the owner has not confirmed (marked **proposed**); nothing is
@@ -36,7 +38,8 @@ and no inference FLOPs, so any strength it adds is free.
 plain arm by at least 20 Elo, playing its policy without search.
 
 **H2.** Two plain trainings with different seeds differ by less than 20
-Elo.
+Elo in 95% of cases: the standard deviation between seeds, `tau`, is at
+most 7.2 Elo (`1.96 × sqrt(2) × 7.2 = 20`).
 
 The agent predicts H1 false and H2 true (section 5).
 
@@ -52,8 +55,7 @@ The agent predicts H1 false and H2 true (section 5).
   LOT-002, its split and the order positions are read in (D-029, item
   3); seeds; inference settings; evaluation assets; device and
   precision. Hashes of the recipes, the lot and the config are written
-  to `config.yaml`, committed before the first run: neither recipe is
-  registered today.
+  to `config.yaml`, committed before the first run.
 - **Budget tier:** no numeric tier exists (Q-002). Both arms have the
   same model and the same number of training steps, so inference FLOPs
   and training FLOPs are equal by construction. This is the "better
@@ -69,11 +71,12 @@ The agent predicts H1 false and H2 true (section 5).
   | precision, dropout | float32; none |
   | initialization | the framework's defaults for each layer type |
 
-- **Tuning (proposed):** the peak learning rate is chosen on the plain
+- **Tuning (proposed):** the peak learning rate is chosen for each
   arm from 3e-4, 1e-3 and 3e-3, each trained for 3,000 steps with seed 0
   on a schedule compressed to that length, by policy loss on the
-  validation split. Both arms use the winner. If the winner is at an
-  edge of the range, the range is extended once before going on. These
+  validation split. Each arm uses its own winner, so neither is favoured
+  and A-020 is not needed. If a winner is at an edge of the range, the
+  range is extended once for both arms. These
   runs are tuning overhead and are not results.
 - **Budget card per arm (estimated):**
 
@@ -86,23 +89,32 @@ The agent predicts H1 false and H2 true (section 5).
   | non-network CPU-ms per move | not estimated: legal moves and the mask, per move |
   | ms per move on the laptop; peak memory | not estimated before the first measurement |
   | samples seen; training FLOPs | 24.6 M; `3 × 0.17e9 × 24.6e6` ≈ 1.3e16 per run |
-  | tuning overhead | 3 runs of 1/8 length ≈ 0.5e16, shared by both arms |
-  | training hours, compute units, VND | about 17 h per run on the laptop at an assumed 0.2 TFLOP/s; 0; 0 |
-  | dataset; generation CPU-hours; prior knowledge | LOT-002; in its manifest once registered; Pikafish at 20,000 nodes (move played and game result only) |
+  | tuning overhead | 3 runs of 1/8 length ≈ 0.5e16 |
+  | training hours, compute units, VND | about 2.2 h per run on the laptop at the measured 1.59 TFLOP/s (A-002); 0; 0 |
+  | dataset; generation CPU-hours; prior knowledge | LOT-002; 18.4; Pikafish at 20,000 nodes (move played and game result only) |
 
 - **Controls:** the plain arm is the baseline. A uniform-random mover
   is the anchor (Q-006 has named no stronger one). The seed-against-seed
   matches of H2 are the A/A check at the level of a training.
-- **Data:** LOT-002, 30,000 games; about 6 M positions by extrapolation
-  from the 16,896 games written when this plan was drafted (3.36 M
-  plies). Every 20th game is validation and is never augmented.
+- **Data:** LOT-002, 30,000 games; 5.82 M positions. Every 20th game is validation and is never augmented.
 - **Evaluation assets:** the frozen opening suite, which does not exist
   yet; its version and hash go into `config.yaml`. Matches use 500 of
   its openings, the same for every match.
-- **Seeds (proposed):** 3 per arm: 1, 2, 3. One seed fixes the initial
+- **Seeds (proposed):** 8 per arm: 1 to 8. One seed fixes the initial
   weights and the order of the data, so run *s* of one arm and run *s*
   of the other start from the same weights and read the same positions.
-  Seed 0 is used for tuning only.
+  Seed 0 is used for tuning only. Why 8, from
+  [power.py](power.py) at `sigma_game` 0.4 (simulated; `tau` is unknown):
+
+  | Seeds per arm | Training hours | Chance to see a 20 Elo gain, `tau` = 5 / 10 | Half-width of the interval, Elo |
+  | --- | --- | --- | --- |
+  | 3 | 15 | 40% / 23% | 25 / 37 |
+  | 5 | 24 | 84% / 53% | 13 / 19 |
+  | 6 | 29 | 93% / 66% | 11 / 17 |
+  | **8** | **38** | **99% / 83%** | **9 / 13** |
+  | 10 | 46 | 100% / 92% | 8 / 12 |
+
+  Of these, eight is the fewest that keeps 80% when seeds spread by 10 Elo.
 - **Curves:** validation and a fixed training subset of 50,000 positions
   each are scored every 500 steps, per output head, against samples seen
   and training FLOPs, with the learning rate beside each point
@@ -122,22 +134,26 @@ The agent predicts H1 false and H2 true (section 5).
 
   | Match | Pairings | Opening pairs each | Games |
   | --- | --- | --- | --- |
-  | H1 | mirrored *s* against plain *s*, for *s* = 1, 2, 3 | 500 | 3,000 |
-  | H2 | plain 1–2, 1–3, 2–3 | 500 | 3,000 |
-  | anchor | each of the 6 models against the random mover | 100 | 1,200 |
+  | H1 | mirrored *s* against plain *s*, for *s* = 1 to 8 | 500 | 8,000 |
+  | H2 | every two plain seeds: 28 pairings | 500 | 28,000 |
+  | anchor | each of the 16 models against the random mover | 100 | 3,200 |
 
-- **Analysis:** per pairing, `rating.estimate` on the pair scores
-  (D-027): score, Elo, delta-method and bootstrap intervals. For H1
-  also the three pairings pooled, 1,500 pairs. For H2 the largest
-  absolute Elo difference of the three pairings, called the seed spread.
-- **Sample size:** 1,500 pooled pairs (3,000 games) detect about 14 Elo
-  at 5% significance and 80% power if `sigma_game` is 0.4, which is
-  `UNVERIFIED`; the planned 20 Elo leaves room for it to be larger. The
-  count is fixed: no match is stopped or extended on its score.
-- **What the pooled interval does not cover:** it treats games as the
-  unit, and there are only three trainings per arm. That is why the
-  decision rule also asks for agreement between seeds and compares with
-  the seed spread.
+- **Analysis of H1:** each of the 8 pairings gives one Elo difference
+  (`rating.estimate`, D-027). The result is their mean with a 95% Student
+  interval, 7 degrees of freedom. The training is the unit, not the game:
+  the scatter of the 8 differences holds both the noise of the games and
+  the variance between seeds, so A-022 is not needed.
+- **Analysis of H2:** a seed's rating is the sum of its 7 Elo differences
+  to the others, divided by 8. `tau²` is the variance of the 8 ratings
+  minus what the games add, `mean(SE²) / 8`; its 95% interval comes from
+  the chi-square distribution with 7 degrees of freedom. Elo differences
+  are taken to add up; the residuals of the fit are reported.
+- **Sample size:** fixed at 8 seeds and 500 pairs per pairing. No match and
+  no training is added or dropped on a score. A run that crashes is
+  repeated with the same seed.
+- **What 8 seeds cannot do:** show H2 true unless `tau` is near 3 or less;
+  at 5 they do so in about 1 case in 9. H2 will most likely end as an
+  estimate with an interval, which is what later plans need.
 - **Secondary metrics**, reported and not used for the decision: policy
   and value loss, policy top-1 accuracy and value error on validation;
   the gap between the training subset and validation; the probability
@@ -156,8 +172,8 @@ The agent predicts H1 false and H2 true (section 5).
 
 | Metric | Role | Baseline | Predicted | Smallest effect that matters / margin |
 | --- | --- | --- | --- | --- |
-| Elo, mirrored − plain, pooled | primary | 0 by definition | +5, anywhere in −15 to +25 | 20 Elo; equivalence margin ±20 |
-| seed spread of the plain arm | primary for H2 | — | under 20 Elo | 20 Elo |
+| Elo, mirrored − plain, mean over seeds | primary | 0 by definition | +5, anywhere in −15 to +25 | 20 Elo; equivalence margin ±20 |
+| `tau`, plain arm | primary for H2 | — | 5, anywhere in 2 to 10 | 7.2 Elo |
 | score of every model against the random mover | guardrail | — | above 0.95 | must be above 0.90 |
 | fouls in all matches | guardrail | — | 0 | must be 0 |
 | validation policy top-1 accuracy, plain | secondary | — | 30–45% | — |
@@ -172,34 +188,42 @@ Written before any data exists.
   before anything is concluded. A model that does not beat the random
   mover means a bug or a size that cannot learn (D-032's revisit
   clause), not a result about augmentation.
-- **H1, mirroring helps:** the pooled interval lies above 0, all three
-  seeds agree in sign, and the pooled estimate exceeds the seed spread →
-  later recipes mirror by default and the mirrored runs are the
-  baseline.
-- **H1, equivalent:** the pooled interval lies inside ±20 Elo → the
-  plain runs are the baseline and mirroring stays off, being the simpler
-  recipe.
-- **H1, mirroring hurts:** the pooled interval lies below 0 and all
-  three seeds agree → plain is the baseline; the surprise is explained
-  before anything is built on it.
-- **Otherwise** inconclusive: plain is the baseline, the interval is
-  reported, and no claim is made about augmentation.
-- **H2:** the seed spread is recorded as the smallest difference a
-  later single-seed comparison can call a finding. If it is 20 Elo or
-  more, H2 is false and later arms need seeds of their own: that goes to
-  Q-013.
+
+**Which recipe later work uses.** The first line that applies, with
+`[lo, hi]` the interval of H1:
+
+1. `lo > 0`: mirroring helps. It costs nothing, so any gain is taken: later
+   recipes mirror by default and the mirrored runs are the baseline.
+2. `hi < 0`: it hurts. Plain is the baseline, and the surprise is explained
+   before anything is built on it.
+3. Interval inside ±20 Elo: equivalent. Plain is the baseline, being the
+   simpler recipe.
+4. Otherwise inconclusive: plain is the baseline, and no claim is made.
+
+**Verdict on H1** (at least 20 Elo), separate from the choice above:
+supported if `lo ≥ 20`, refuted if `hi < 20`, otherwise undecided.
+
+**Verdict on H2** (`tau ≤ 7.2`): supported if the upper bound of `tau` is at
+most 7.2, refuted if its lower bound is above, otherwise undecided. In
+every case the estimate and its interval go to Q-008 and Q-013: they set
+how many seeds a later arm needs.
 
 ## 7. Cost
 
-- **Contradicted on 2026-12-30:** the assumed rate below is 8 times too
-  low (A-002 in [ASSUMPTIONS.md](../../docs/ASSUMPTIONS.md)). By the
-  measured one a run takes about 2.2 hours and all of the training about 14.
-  The estimate is kept until the owner has decided what to change.
-- **Laptop time (proposed):** 6 runs and the tuning, about 6.4
-  run-lengths ≈ 110 hours of training at the assumed rate, plus about
-  7,200 games of roughly 200 plies ≈ 2.4e14 FLOPs of inference, under an
-  hour of arithmetic and more in practice at batch size 1. The laptop is
-  the owner's working machine: this is days of it.
+- **Laptop time (proposed):** 16 runs and two sweeps of 3/8 run each, 16.75
+  run-lengths × 2.24 h ≈ **38 hours** of training at the measured 3,046
+  samples per second (A-003); four or five nights. The first estimate, 110
+  hours for 6 runs, rested on an assumed rate 8 times too low (A-002).
+  About 39,000 games of roughly 200 plies at 1.8 ms per move (A-007's run)
+  add about 4 hours on one core.
+- **What the rate leaves out:** it is a 75-second run without the legal-move
+  mask. A-037 checks it on the first full training.
+- **Speed still on the table (proposed, exploratory):** the run uses 29% of
+  the GPU's ceiling. Taking each batch of 1,024 as four parts of 256 and
+  adding their gradients gives the same gradient up to rounding; steps of
+  256 ran 28% faster ([COMPUTE.md](../../docs/COMPUTE.md) section 4), which
+  would make it about 30 hours. The gate decides, and all runs use the same
+  setting.
 - **Paid compute:** none planned. If the measured rate makes the total
   more than twice this estimate, the run stops and the owner chooses
   between fewer samples, fewer seeds and a paid runtime (an owner
@@ -211,8 +235,8 @@ Written before any data exists.
 Nothing here runs until every box is ticked. Most of it is not built.
 
 - [ ] the owner has confirmed the proposed choices of sections 3, 4, 7
-- [ ] LOT-002 is complete and registered; REC-001 and REC-002 are
-      registered; their hashes are in `config.yaml`
+- [ ] LOT-002, REC-001 and REC-002 are registered (done 2026-12-29);
+      their hashes are in `config.yaml`
 - [ ] PyTorch is installed (D-015); the shared interface, the version's
       `model.py`, the training loop and the policy player adapter exist,
       each with tests, including that a
@@ -225,9 +249,8 @@ Nothing here runs until every box is ticked. Most of it is not built.
       (`tests/test_compute.py`, 2026-12-29)
 - [ ] perpetual chase is implemented (D-020) and the frozen opening
       suite exists, built to exclude LOT-002 (INV-8)
-- [ ] every assumption H-001 and H-002 rest on holds, or the analysis no
-      longer needs it ([HYPOTHESES.md](../../docs/HYPOTHESES.md), D-041);
-      A-022 asks for a change to section 4
+- [ ] every assumption H-001 and H-002 rest on holds
+      ([HYPOTHESES.md](../../docs/HYPOTHESES.md), D-041)
 - [ ] each run is longer than an hour, so the efficiency gate has passed
       on the laptop and its output is in `results/`
       ([MONITORING_PLAN.md](../../docs/MONITORING_PLAN.md) section 4)
@@ -240,12 +263,11 @@ not. Results on proxies alone conclude nothing here
 
 ## 9. Known risks and systematics
 
-- **Seed variance mistaken for an effect.** Controlled by three seeds
-  per arm, the agreement condition and the seed spread; three is still
-  few, and the report says so.
-- **One learning rate for two arms.** It is tuned on the plain arm; if
-  the mirrored arm wants another, the comparison favours plain. Measured
-  by nothing in this plan; the report states it as a limit.
+- **Seed variance mistaken for an effect.** Carried by the interval of H1,
+  whose unit is the training.
+- **Learning rates may differ between the arms.** If the sweeps pick
+  different ones, the comparison is of each recipe at its own best rate;
+  the report says so.
 - **Deterministic players.** Each model always answers a position the
   same way, so all variety comes from the 500 openings; two near-equal
   models may repeat long stretches of games. Checked by counting
@@ -261,4 +283,4 @@ not. Results on proxies alone conclude nothing here
 - **Thermal throttling and other load** on the laptop change timing,
   not results; timing is reported with the conditions it was taken in.
 - **Runs in sequence on one machine.** Code must not change between the
-  first run and the last; all six record the same commit.
+  first run and the last; all record the same commit.

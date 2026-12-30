@@ -51,8 +51,8 @@ prediction and a measurement (INV-12).
 
 ## Optimization ideas not yet tried
 
-For the series of D-021: occupancy-table sliders, piece lists, legality
-without make and unmake, compiler flags, a batch interface across the
+For the series of D-021, paused by D-042 until a search exists:
+occupancy-table sliders, piece lists, legality without make and unmake, compiler flags, a batch interface across the
 Python boundary.
 
 ## Known limitations

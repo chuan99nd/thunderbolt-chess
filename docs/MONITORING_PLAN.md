@@ -161,7 +161,7 @@ wall-clock hours. The gate's projection gives cost and duration per runtime:
   deadline cannot otherwise be met — then the plan states the extra cost;
 - optimization effort stops when the saving it can still buy is smaller than
   the time it costs: an optimization must pay for itself within the runs
-  that remain (the rules engine is exempt, D-021);
+  that remain (the rules engine is exempt by D-021, paused by D-042);
 - owner waiting time counts: a run split over sessions records wall-clock
   from first start to last finish, not only compute hours.
 

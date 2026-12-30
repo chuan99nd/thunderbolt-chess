@@ -67,7 +67,7 @@ rating, hashing: depend on nothing else in the package
   keep the slow reference version as the test oracle, and assert the fast
   path agrees with it. The rules engine differs on two points: its oracle
   is an external engine (D-019), and it is optimized without a stopping
-  rule (D-021).
+  rule (D-021; paused, D-042).
 - **Determinism.** Every function that uses randomness takes a seed or a
   generator; nothing reads global random state.
 - **Configs are data.** Plain typed dataclasses loaded from YAML; the fully

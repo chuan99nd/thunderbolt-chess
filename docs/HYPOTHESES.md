@@ -30,7 +30,7 @@ A-016, A-017 and A-022. `—` in the last column means no test is planned.
 
 | ID | About | Source | Rests on | Tested by |
 | --- | --- | --- | --- | --- |
-| H-001 | Mirroring training samples left to right | [EXP-001 plan](../experiments/EXP-001-baseline-pair/plan.md), section 2 | ELO, A-018, A-019, A-020, A-021 | EXP-001 |
+| H-001 | Mirroring training samples left to right | [EXP-001 plan](../experiments/EXP-001-baseline-pair/plan.md), section 2 | A-001, A-015, A-016, A-017, A-018, A-019, A-021 | EXP-001 |
 | H-002 | Spread between seeds of the control | [EXP-001 plan](../experiments/EXP-001-baseline-pair/plan.md), section 2 | A-001, A-015, A-016, A-017 | EXP-001 |
 | H-003 | The control's size is enough to learn the game | [D-032](DECISIONS.md) | A-016, A-017, A-030 | EXP-001 |
 | H-004 | The control is short of capacity, not of data | [EXP-001 plan](../experiments/EXP-001-baseline-pair/plan.md), section 5 | A-011, A-018, A-030 | EXP-001 |
@@ -52,7 +52,9 @@ From the assumptions to the hypothesis, and what is left if one is wrong.
   sample is correctly labelled; its image is rarely in the lot already
   (A-019), so it is new data at no training FLOPs. New data can only help.
   *Against it:* H-004. A model short of capacity gains little from more
-  data, so H-001 and H-004 cannot both be strongly true.
+  data, so H-001 and H-004 cannot both be strongly true. The plan carries
+  the variance between seeds and tunes each arm, so A-022 and A-020 are not
+  needed.
 - **H-002.** Same data, same model, same schedule: only the start and the
   order differ, and a small model on many samples should end up close.
   A-022 is not assumed here; this hypothesis is how it is measured.

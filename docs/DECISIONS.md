@@ -31,7 +31,7 @@ Read this table before recording any decision. One row per entry; the
 | D-018 | INV-4 reworded: equal budgets are required for a claim of "better", not for every comparison | invariant | accepted |
 | D-019 | The rules engine is our own C core, compiled on import; Fairy-Stockfish (`pyffish`) is the reference | project | accepted |
 | D-020 | Game end follows Fairy-Stockfish's xiangqi rules (answers Q-004) | project | accepted |
-| D-021 | The rules engine is optimised until ideas run out (narrows D-007) | project | accepted |
+| D-021 | The rules engine is optimised until ideas run out (narrows D-007) | project | accepted; narrowed by D-042 |
 | D-022 | Three model families are studied: board transformer, move-sequence decoder, NNUE with alpha-beta (answers Q-001) | project | accepted |
 | D-023 | Lots are stored as compact binary arrays in two schemas, games and packed positions; decoding is done in the C core (narrows D-012) | project | accepted |
 | D-024 | Registered models live in an immutable store outside git, shared by every checkout; their manifests are in git | project | accepted; narrowed by D-037 |
@@ -52,6 +52,7 @@ Read this table before recording any decision. One row per entry; the
 | D-039 | INV-14 added: a failing test is explained to the owner and asked about, never edited to pass | invariant | accepted |
 | D-040 | `docs/HYPOTHESES.md` indexes every hypothesis and assumption by link; it is never their source | project | accepted; narrowed by D-041 |
 | D-041 | Every hypothesis names the assumptions it is argued from; each assumption has a check and a criterion fixed beforehand; no verdict on a hypothesis before they hold (narrows D-040) | project | accepted |
+| D-042 | Optimising the rules engine is paused until a search exists (narrows D-021); EXP-001 is costed at the measured rate and proposes 8 seeds per arm | project | accepted |
 
 Status values: `accepted`, `provisional` (in force; revisit at the stated
 point), `superseded by D-nnn`. Either of the first two may be followed by
@@ -1288,3 +1289,30 @@ Append-only below this line. Keep entries short.
   links; the argument and the verdicts had no home and now have one. D-021:
   A-007 is the check its revisit clause asks for, without search. No
   registered result exists. No conflict.
+
+## D-042 — The rules engine waits; the time goes to seeds
+
+- **Date:** 2026-12-30 · **By:** owner (chosen in chat among three ways to
+  settle the conflicts of A-002 and A-007); the number of seeds and the
+  analysis are the agent's proposal, and stay marked as such in the plan
+  until the owner confirms it.
+- **Decision:** Narrows D-021.
+  1. No further work on the speed of the rules engine until a search or the
+     NNUE family exists and A-038 has been checked on it. If A-038 holds,
+     D-021 resumes as written; if it fails, D-021 is put to the owner again.
+     Correctness is not paused: perpetual chase (D-020) comes first.
+  2. The plan of EXP-001 is costed at the measured training rate and
+     proposes 8 seeds per arm, with the training as the unit of analysis.
+- **Why:** without a search the engine is 0.29% of a move (A-007): making it
+  free would not show. A run takes 2.2 hours, not 17 (A-002), and three
+  seeds would see a 20 Elo gain in fewer than half of cases
+  (`experiments/EXP-001-baseline-pair/power.py`).
+- **Rejected:** updating the numbers only; measuring longer before changing
+  the plan (A-037 does it on the first run instead).
+- **Cost, stated plainly:** four or five nights of the owner's laptop, and
+  the learning goal D-021 serves waits. The measured rate comes from a
+  75-second run.
+- **Consistency:** meets D-021's own revisit clause for the play measured.
+  D-029 asked for three seeds "budget allowing": more is within it. INV-3:
+  no run of EXP-001 exists, so its draft may change. INV-4: both arms get
+  the same tuning. Q-008 and Q-013 stay open. No conflict.

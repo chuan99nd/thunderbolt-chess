@@ -135,6 +135,30 @@ optimization work looks first.
 
 Intervals, commands and run IDs are in [ASSUMPTIONS.md](ASSUMPTIONS.md).
 
+**Where the other 71% goes** (exploratory, 2026-12-30, scratch script, no run
+record, laptop swapping at the time). The ceiling is one product of
+4,096 × 4,096 matrices; the control multiplies matrices of width 128.
+
+| Part of a training step, batch 1,024 | ms | Effective TFLOP/s |
+| --- | --- | --- |
+| attention, 6 layers | 229 | 1.28 |
+| feed-forward, 6 layers | 101 | 2.15 |
+| layer norms (no counted FLOPs) | 32 | — |
+| policy output and its loss | 14 | not taken |
+| loader, not in parallel with the GPU | 19 | — |
+
+| Variant (batch 1,024, float32 unless said) | Samples per second (median; range) |
+| --- | --- |
+| as planned | 2,924 (2,815–3,011) |
+| batch 256 | 3,750 (3,637–3,842) |
+| batch 512 | 2,940 (2,817–3,003) |
+| batch 2,048 | 2,888 (2,815–2,974) |
+| float16 | 3,195 (3,120–3,278) |
+| bfloat16 | 3,224 (3,172–3,260) |
+| `torch.compile` | 2,200 (2,111–2,215) |
+
+Each is a candidate change under INV-12, not a result.
+
 Used for: rules engine, data generation, smoke tests, small training runs,
 arena matches, and as the **primary reference inference device** (D-002).
 

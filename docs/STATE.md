@@ -28,16 +28,15 @@ exit gate (the owner's review of vision and invariants) is still open
    answers Q-003 in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
 2. Rules engine: implement perpetual chase and test it against the
    reference (D-020, L-009).
-3. The baseline pair is EXP-001 on REC-001 and REC-002: plan drafted, owner
-   to confirm. Next to build for it: the training loop.
+3. The baseline pair is EXP-001 on REC-001 and REC-002: plan revised (8 seeds,
+   about 38 laptop hours), owner to confirm. Next to build for it: the training loop.
 4. The frozen opening suite; the round-robin fit; a measured `sigma_game`.
-5. Rules engine: the D-021 series, from a benchmark that writes run records.
+5. Rules engine speed: paused until a search exists (D-042).
 6. `monitor` steps M2–M8 ([MONITORING_PLAN.md](MONITORING_PLAN.md)); M7 is built in part.
 
 ## Blocked
 
 - Phase 1: nothing. Before an arena result: perpetual chase. Before screening: Q-002, Q-003, Q-010; before ablations: Q-013.
-- **Raised, waiting for the owner:** two assumptions contradicted by measurement, A-002 and A-007 ([ASSUMPTIONS.md](ASSUMPTIONS.md#conflicts)).
 - A C compiler on Colab is `UNVERIFIED` (D-019); check in the first session.
 
 ## Current baselines

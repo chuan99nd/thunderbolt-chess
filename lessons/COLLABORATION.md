@@ -278,3 +278,16 @@ the table down to topics and links.
 *Alone? No — the agent had proposed the copies. Proven? No: whether the
 index stays complete is untested beyond what its test can see. Cost: one
 more file to keep. → D-040*
+
+## C-023 — "My GPU does 5.47, are you not using all of it?"
+
+The agent had measured the laptop's ceiling and the training rate, reported
+both, and gone on to plan nights of training at 29% of the ceiling. The
+owner asked why the rest was unused. The agent could give reasons but no
+numbers, so it timed the parts: attention takes most of a step, and steps
+of a quarter of the batch ran 28% faster per sample.
+
+*Alone? No — the efficiency gate would have asked later, after the plan was
+costed. Proven? No: exploratory, on a machine that was swapping. Cost: a
+first script that held every variant in memory and made it swap more. →
+COMPUTE.md section 4*
