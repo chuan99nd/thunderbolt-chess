@@ -37,6 +37,7 @@ exit gate (the owner's review of vision and invariants) is still open
 ## Blocked
 
 - Phase 1: nothing. Before an arena result: perpetual chase. Before screening: Q-002, Q-003, Q-010; before ablations: Q-013.
+- **Raised, waiting for the owner:** two assumptions contradicted by measurement, A-002 and A-007 ([ASSUMPTIONS.md](ASSUMPTIONS.md#conflicts)).
 - A C compiler on Colab is `UNVERIFIED` (D-019); check in the first session.
 
 ## Current baselines

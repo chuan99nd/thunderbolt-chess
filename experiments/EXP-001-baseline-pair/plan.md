@@ -191,6 +191,10 @@ Written before any data exists.
 
 ## 7. Cost
 
+- **Contradicted on 2026-12-30:** the assumed rate below is 8 times too
+  low (A-002 in [ASSUMPTIONS.md](../../docs/ASSUMPTIONS.md)). By the
+  measured one a run takes about 2.2 hours and all of the training about 14.
+  The estimate is kept until the owner has decided what to change.
 - **Laptop time (proposed):** 6 runs and the tuning, about 6.4
   run-lengths ≈ 110 hours of training at the assumed rate, plus about
   7,200 games of roughly 200 plies ≈ 2.4e14 FLOPs of inference, under an

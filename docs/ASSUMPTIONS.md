@@ -48,10 +48,10 @@ far to trust it. *Estimated* is our guess, *quoted* somebody else's figure,
 
 | ID | Statement | Check, and when it holds | State | Evidence and scope |
 | --- | --- | --- | --- | --- |
-| A-031 † | *Estimated.* The laptop's GPU (16 cores) reaches 4–7 TFLOP/s in float32 ([COMPUTE.md](COMPUTE.md) section 4) | matrix product of size 4,096, 30 repeats; interval of the median | `untested` | estimate: 16 cores × 128 units × 2 × about 1.6 GHz = 6.5, from memory |
-| A-032 † | *Estimated.* The laptop's GPU moves 180–280 GB/s to and from memory ([COMPUTE.md](COMPUTE.md) section 4) | `c = a + b` on arrays of 1 GB, reads and writes counted, 30 repeats | `untested` | Apple's figure of 273 GB/s is quoted from memory |
-| A-033 † | *Estimated.* The laptop's CPU reaches 1–4 TFLOP/s in float32 ([COMPUTE.md](COMPUTE.md) section 4) | as A-031, on the CPU | `untested` | |
-| A-002 † | *Estimated.* Training the control on the laptop runs at 0.1–0.4 TFLOP/s effective, the 0.2 of [COMPUTE.md](COMPUTE.md) section 7 within a factor of 2 | real data and step of EXP-001, batch 1,024, float32, GPU; interval over blocks of steps | `untested` | |
+| A-031 † | *Estimated.* The laptop's GPU (16 cores) reaches 4–7 TFLOP/s in float32 ([COMPUTE.md](COMPUTE.md) section 4) | matrix product of size 4,096, 30 repeats; interval of the median | `holds` | 5.47 (5.46–5.47, n = 30); run `20261230T042346840856-benchmark-65a3d79`, laptop on mains power |
+| A-032 † | *Estimated.* The laptop's GPU moves 180–280 GB/s to and from memory ([COMPUTE.md](COMPUTE.md) section 4) | `c = a + b` on arrays of 1 GB, reads and writes counted, 30 repeats | `holds` | 226 (225–226, n = 30); same run as A-031 |
+| A-033 † | *Estimated.* The laptop's CPU reaches 1–4 TFLOP/s in float32 ([COMPUTE.md](COMPUTE.md) section 4) | as A-031, on the CPU | `holds` | 2.97 (2.96–2.97, n = 30); same run as A-031 |
+| A-002 † | *Estimated.* Training the control on the laptop runs at 0.1–0.4 TFLOP/s effective, the 0.2 of [COMPUTE.md](COMPUTE.md) section 7 within a factor of 2 | real data and step of EXP-001, batch 1,024, float32, GPU; interval over blocks of steps | `fails` | 1.59 (1.59–1.60, n = 20 blocks), 8 times the assumed rate and 29% of A-031; run `20261230T042358919724-benchmark-65a3d79`. A 75-second run: sustained load and the legal-move mask are not in it |
 | A-036 | *Estimated.* A Colab T4 trains a model this small at 0.5–2 TFLOP/s effective ([COMPUTE.md](COMPUTE.md) section 7) | the measurement of A-002, on that runtime | `untested` | first Colab session |
 
 **Prices**
@@ -88,10 +88,10 @@ follow from base quantities. One that does names them.
 | A-009 | Engine labelling gives more Elo per CPU-hour of generation than self-play ([Q-003](OPEN_QUESTIONS.md)) | one reference model, equal training FLOPs, equal generation cost; Elo interval above 0 | `untested` | cost per label is known (Q-003), yield is not |
 | A-011 | Label noise is not what limits the control: the teacher at 10 times the nodes agrees with its own move at least 10 points more often than the control does | 1,000 validation positions of LOT-002, paired by position | `untested` | needs a trained control |
 | A-013 | On positions from its own games the model's policy loss is at most 1.1 times that on validation ([Q-014](OPEN_QUESTIONS.md)) | the same teacher labels 5,000 of them, matched by game phase | `untested` | needs a trained control |
-| A-018 † | At most 5% of validation positions of REC-001 also occur in its training split, as the model sees them | exact keys in the mover's view; interval by resampling games | `untested` | |
-| A-019 † | At most 5% of training positions of REC-001 already have their mirror image in the training split | as A-018, leaving out positions that are their own image | `untested` | |
+| A-018 † | At most 5% of validation positions of REC-001 also occur in its training split, as the model sees them | exact keys in the mover's view; interval by resampling games | `holds` | 2.2% (2.1–2.3%, n = 1,500 games); run `20261230T042523107949-benchmark-65a3d79` |
+| A-019 † | At most 5% of training positions of REC-001 already have their mirror image in the training split | as A-018, leaving out positions that are their own image | `holds` | 1.6% (1.6–1.7%, n = 28,500 games); same run as A-018 |
 | A-021 | Rules are symmetric left to right and between colours: the image of a legal game is legal and has the matching result | image games replayed under the rules engine | `holds` | `tests/test_augment.py`, every test run; perpetual chase not covered |
-| A-023 † | In at least 25% of LOT-002 positions the two best candidates are within 20 centipawns | all positions with two scores that are not mates; interval by resampling games | `untested` | |
+| A-023 † | In at least 25% of LOT-002 positions the two best candidates are within 20 centipawns | all positions with two scores that are not mates; interval by resampling games | `holds` | 75% (75–76%, n = 30,000 games), median gap 4 centipawns; run `20261230T042523107958-benchmark-65a3d79`. The teacher's scores at 20,000 nodes, themselves noisy |
 | A-024 | The teacher's score predicts a position's worth better than the game's result does | 1,000 positions of LOT-002 searched with 50 times the nodes; paired difference in Brier score excludes 0 | `untested` | runnable now with Pikafish, about 1 CPU-hour (estimate) |
 | A-026 | Repetition or the move limit decides at least 10% of games between our models | termination reasons of the first match; interval by pairs | `untested` | in LOT-002, 14% end by repetition and 23% at the move limit, but those are engine games and were seen before the criterion was written |
 
@@ -111,17 +111,17 @@ follow from base quantities. One that does names them.
 
 | ID | Statement | Check, and when it holds | State | Evidence and scope |
 | --- | --- | --- | --- | --- |
-| A-003 † | From A-002: one EXP-001 training takes at most 35 hours, twice its plan's estimate | the same measurement: at least 195 samples per second | `untested` | |
+| A-003 † | From A-002: one EXP-001 training takes at most 35 hours, twice its plan's estimate | the same measurement: at least 195 samples per second | `holds` | 3,046 samples per second (3,036–3,058), so about 2.2 hours; same run and limits as A-002 |
 | A-005 | `ncu` returns hardware counters on a Colab GPU ([MONITORING_PLAN.md](MONITORING_PLAN.md) step M9) | a non-empty report for one kernel | `untested` | first Colab session |
 | A-006 | The rules engine builds on Colab ([D-019](DECISIONS.md)) | `tests/test_rules.py` passes there | `untested` | first Colab session |
-| A-007 † | The rules engine takes at least 10% of the time of a move ([D-021](DECISIONS.md)) | legal moves, push and game end against the whole move of the control's policy player, laptop CPU; interval over positions | `untested` | without search; to be checked again for each search |
+| A-007 † | The rules engine takes at least 10% of the time of a move ([D-021](DECISIONS.md)) | legal moves, push and game end against the whole move of the control's policy player, laptop CPU; interval over positions | `fails` | 0.29% (0.29–0.29%, n = 1,948 moves) of 1.77 ms; run `20261230T042351725757-benchmark-65a3d79`. Policy play without search only: a search, or NNUE, needs its own check |
 
 ## Rules engine
 
 | ID | Statement | Check, and when it holds | State | Evidence and scope |
 | --- | --- | --- | --- | --- |
 | A-008 | The reference's chase rules are those of one published federation text ([D-020](DECISIONS.md)) | composed cases of that text, all ruled alike | `untested` | blocks nothing: our rule is defined as the reference's |
-| A-012 † | Perft 5 from the start position is 133,312,995 ([GLOSSARY.md](GLOSSARY.md)) | counted with the reference's move generator alone; exact equality | `untested` | |
+| A-012 † | Perft 5 from the start position is 133,312,995 ([GLOSSARY.md](GLOSSARY.md)) | counted with the reference's move generator alone; exact equality | `holds` | equal, by the generator of `pyffish` at every node, repeated positions counted by multiplicity; run `20261230T042523108017-benchmark-65a3d79`, 13 minutes on 8 processes |
 
 ## Conflicts
 
@@ -130,3 +130,5 @@ Every assumption that `fails` has a row here. Rows are never deleted.
 | Date | Assumption | Contradicted by | What rests on it | Resolution |
 | --- | --- | --- | --- | --- |
 | 2026-12-29 | A-016 | 1 of 400 repetition-heavy games ruled differently (D-020) | every comparison by games: H-001 to H-003 and H-005 to H-013 | open: implement perpetual chase |
+| 2026-12-30 | A-002 | 1.59 TFLOP/s measured against 0.2 assumed | the laptop times in [COMPUTE.md](COMPUTE.md) section 7; the cost of EXP-001: about 14 hours of training by the measured rate, not 110; the number of runs weighed in D-032 | open, owner: use the measured rate, and decide what the freed time buys |
+| 2026-12-30 | A-007 | 0.29% of a move measured against 10% assumed | the consistency argument of [D-021](DECISIONS.md), whose revisit clause this meets for play without search | open, owner: keep optimising the rules engine now, or wait until a search exists and check again |

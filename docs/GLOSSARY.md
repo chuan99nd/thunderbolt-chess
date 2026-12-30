@@ -21,8 +21,8 @@ Shared vocabulary. Add a term the first time it causes confusion.
 Perft counts from the start position: depth 1 = 44, depth 2 = 1,920,
 depth 3 = 79,666, checked against `pyffish` 0.0.91 on every test run
 (`tests/test_rules.py`); depth 4 = 3,290,240, checked by the slow tests.
-Depth 5 = 133,312,995 comes from our own engine and is `UNVERIFIED`
-against the reference.
+depth 5 = 133,312,995, checked once, on 2026-12-30 (A-012 in
+[ASSUMPTIONS.md](ASSUMPTIONS.md)).
 
 ## Measurement
 

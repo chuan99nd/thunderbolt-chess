@@ -127,8 +127,13 @@ optimization work looks first.
 | Chip | Apple M4 Pro, 8 performance + 4 efficiency cores |
 | Memory | 24 GB unified |
 | OS | macOS 15.3.1 |
-| Compute and memory-bandwidth ceilings (CPU, GPU) | not yet measured (MONITORING_PLAN step M5) |
+| GPU ceiling, float32 | 5.47 TFLOP/s (A-031, 2026-12-30) |
+| GPU memory bandwidth | 226 GB/s (A-032, 2026-12-30) |
+| CPU ceiling, float32 | 2.97 TFLOP/s (A-033, 2026-12-30) |
+| Training the control, effective | 1.59 TFLOP/s, 29% of the GPU's ceiling (A-002, 2026-12-30) |
 | Monitoring tools | macOS built-ins, no sudo (checked 2026-12-29); what is and is not measured: D-010 |
+
+Intervals, commands and run IDs are in [ASSUMPTIONS.md](ASSUMPTIONS.md).
 
 Used for: rules engine, data generation, smoke tests, small training runs,
 arena matches, and as the **primary reference inference device** (D-002).
@@ -282,8 +287,8 @@ hours        ≈ FLOPs / (ceiling FLOP/s × utilization) / 3600
 compute units ≈ hours × rate          VND ≈ compute units / 100 × pack price
 ```
 
-`plies_per_game`, device ceilings and utilization are `UNVERIFIED` until
-Phase 1 measures them; until then use a stated assumption and carry it
+`plies_per_game` and the Colab ceilings are `UNVERIFIED`, and the laptop's
+are in section 4; until then use a stated assumption and carry it
 through.
 
 ### Worked illustration
@@ -291,7 +296,8 @@ through.
 Not a decision — a hypothetical model, to show the method and the sizes
 involved. Assumed (`UNVERIFIED`): 100 plies per game; an effective
 1 TFLOP/s on a Colab T4 and 0.2 TFLOP/s on the laptop for a model this
-small.
+small. The laptop figure has since been contradicted (A-002: 8 times
+faster); the table keeps the arithmetic as it was done.
 
 | Quantity | Estimate |
 | --- | --- |

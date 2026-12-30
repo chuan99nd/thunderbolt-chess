@@ -24,6 +24,7 @@ outside the project can read it.
 | [L-011](L-011-provenance-read-at-the-end.md) | Provenance read at the end describes the end, not the run | caught once, fix pending |
 | [L-012](L-012-the-tree-moved-after-the-catch-up-read.md) | The tree had moved since the catch-up read | caught once, by luck |
 | [L-013](L-013-a-count-hides-a-gap.md) | "15 codes" and "codes up to 15" are not the same input | caught by a test |
+| [L-014](L-014-two-minutes-against-110-hours.md) | An assumed speed shaped a plan that two minutes could have checked | measured once |
 
 ## Writing a lesson
 
