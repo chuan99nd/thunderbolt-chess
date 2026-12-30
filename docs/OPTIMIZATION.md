@@ -88,11 +88,42 @@ pass, per 1,024 samples): attention 27 ms a layer, of which 13 are the
 90 × 90 table — scaling, softmax and two products; feed-forward 12;
 the two norms 4. Six layers of these add up to about 260 ms of a step of 266.
 Passing over large tables moves memory and counts no FLOPs, so utilization
-stays low however well the products run. Raising it further means changing
-the model or the precision, which are experiments, not optimizations.
+stays low however well the products run. *Corrected 2026-12-30:* this page
+first said that going further means changing the model or the precision.
+That was wrong; section 6 shows a way that changes neither.
 
 Why 256 is faster than 512 is **not known**. The linear layers gain most
 (5.2 → 3.5 ms), the attention table hardly; a cache that holds the smaller
 arrays would do that (`UNVERIFIED`). So the best size is a property of this
 model on this machine: another width, GPU or PyTorch version needs step 1
 again.
+
+## 6. Second round, exploratory, 2026-12-30
+
+Scratch scripts, no run records; the network's forward and backward passes
+only, 256 per pass, ratios against what is kept above. Gradient errors are
+against double precision, where the kept version has 2.1e-7.
+
+**What the time goes to.** Attention's forward pass takes 1.4 ms per 1,024
+samples, forward and backward together 16.6. PyTorch's forward kernel never
+writes the 90 × 90 table to memory; its backward pass is made of separate
+operations that write and read it, about 1 ms each time.
+
+| Tried | Ratio | Finding |
+| --- | --- | --- |
+| passes of 192, 320, 384 | 1.005, 0.981, 0.825 | 256 stays |
+| `torch.compile` | 0.970 | no |
+| query, key and value as one product | 1.00–1.02 | under 3% |
+| own backward pass from PyTorch's operations | 0.97–0.99 | still writes the table |
+| own Metal kernel, one row of the table per thread | 0.90 | reads each number too often |
+| **own Metal kernels in tiles of 8 × 8, forward and backward, no table in memory** | **1.17–1.19** | gradient error 1.9e-7; attention 16.6 → 9.8 ms |
+| the same, and layer norm as one kernel each way | 1.22 | gradient error 1.9e-7 |
+| the same, and 64 of 1,024 samples on the CPU | 1.25 | 3% for a second device and thread; with 128 samples only 1.06 |
+
+The tiled kernels keep each row's softmax maximum and sum, and the output,
+from the forward pass; every tile of the backward pass then recomputes its
+part of the table. It does nearly twice the products and is faster, because
+products are cheap here and memory is not.
+
+Not adopted: a kernel of our own is a second implementation of attention,
+which the owner decides (AGENTS.md, INV-10).
