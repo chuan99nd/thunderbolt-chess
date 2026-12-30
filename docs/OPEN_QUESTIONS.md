@@ -217,6 +217,12 @@ that could hide or invent the effects we look for.
   375, 750 and 1,500 steps, plain arm, seed 0. Would a sweep an eighth as
   long have picked what 3,000 steps picked, and does the best rate fall as
   runs grow longer?
+  *Agreed by the owner 2026-12-30, queued behind the six trainings of
+  EXP-001.* Predicted before it ran, `UNVERIFIED`: 3e-3 wins at 750 and 1,500
+  steps; at 375 it wins with a chance of about 65%, else 1e-2 does. If a
+  length picks 1e-3 or 3e-4, or the best rate falls as runs grow, H-018 loses
+  force and the long test is worth its hours. One seed: a lead smaller than
+  the spread between seeds (A-044) is not read as a win.
 - **The test,** about 3 hours per seed: the plain arm at 1e-3 and at 1e-2 for
   24,000 steps, each paired with the EXP-001 run of the same seed at 3e-3.
   How many seeds it needs follows from A-044 and is set in its plan.
