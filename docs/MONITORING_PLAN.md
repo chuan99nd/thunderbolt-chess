@@ -81,7 +81,7 @@ gate or during optimization work.
 | System memory | RSS, swap, memory pressure | allocation trace | 24 GB shared by CPU and GPU on the Mac | smaller batch; memory-map the dataset |
 | Storage and network I/O | read rate; data-wait share | — | datasets on mounted cloud storage | copy data to local disk first |
 | Host-to-device transfer | time in the copy step | `torch.profiler` | every batch | pinned memory; move once per batch, not per sample |
-| GPU busy time | CUDA: NVML `utilization.gpu`. Mac: compute share of the step-time split; `ioreg` device utilization, live on the dashboard only (D-045) | — | a starved GPU | fix the input pipeline first |
+| GPU busy time | CUDA: NVML `utilization.gpu`. Mac: compute share of the step-time split; `ioreg` device utilization, on the dashboard only (D-047) | — | a starved GPU | fix the input pipeline first |
 | GPU SMs | — | `ncu`: SM throughput, active warps | batches too small to fill the GPU | larger batch; fewer, bigger kernels |
 | Tensor cores / precision | configured precision | `ncu`: tensor pipe throughput | mixed precision not actually engaged | enable and verify the precision the GPU accelerates |
 | GPU caches and memory bandwidth | NVML `utilization.memory` (coarse) | `ncu`: L1/TEX and L2 hit rate, DRAM throughput | wide activations, many elementwise passes | fuse operations; lower precision; smaller activations |

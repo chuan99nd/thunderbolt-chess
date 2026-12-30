@@ -2,8 +2,10 @@
 
 import json
 import math
+import plistlib
 import random
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -221,9 +223,26 @@ def test_the_figures_of_a_dataset_match_a_count_by_hand(tmp_path: Path) -> None:
         datasets.game(tmp_path / "lot", 2)
 
 
-def test_machine_use_is_read_and_what_cannot_be_read_is_not_zero(url: str) -> None:
-    report = "    cpu    load average\n us sy id   1m   5m   15m\n"
-    assert machine.cpu_busy(report + " 10  5 85  3.1 2.9 2.5\n 40 20 40  3.1 2.9 2.5\n") == 60
+def test_machine_use_is_read_and_what_cannot_be_read_is_not_zero() -> None:
     assert machine.gpu_busy('"Device Utilization %"=97,"Tiler Utilization %"=3') == 97
-    assert machine.cpu_busy("") is None and machine.gpu_busy("") is None
-    assert set(json.loads(get(f"{url}/api/machine"))) == {"cpu", "gpu"}
+    pages = {"Anonymous pages": 50, "Pages purgeable": 5, "Pages wired down": 20}
+    pages |= {"Pages occupied by compressor": 10, "File-backed pages": 99}
+    vm_stat = "Statistics: (page size of 16384 bytes)\n"
+    vm_stat += "".join(f"{name}:    {count}.\n" for name, count in pages.items())
+    assert machine.memory_used(vm_stat) == 75 * 16384
+    assert machine.gpu_busy("") is None and machine.memory_used("") is None
+
+    cores = [{"logical-cpu-id": 1, "cluster-type": b"P\0"}]
+    cores += [{"logical-cpu-id": 0, "cluster-type": b"E\0"}]
+    assert machine.core_kinds(plistlib.dumps([{"IORegistryEntryChildren": cores}])) == ["E", "P"]
+    assert machine.core_kinds(b"") == []
+
+
+def test_the_machine_is_sampled_while_the_server_runs(url: str) -> None:
+    deadline = time.monotonic() + 15
+    while not (samples := json.loads(get(f"{url}/api/machine"))["samples"]):
+        assert time.monotonic() < deadline, "no sample was taken"
+        time.sleep(0.1)
+    assert set(samples[0]) == {"time", "cpu", "cores", "gpu", "memory", "swap"}
+    later = json.loads(get(f"{url}/api/machine?since={samples[0]['time']}"))["samples"]
+    assert samples[0] not in later

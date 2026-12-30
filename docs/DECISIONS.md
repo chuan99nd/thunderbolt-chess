@@ -56,7 +56,8 @@ Read this table before recording any decision. One row per entry; the
 | D-043 | EXP-001 runs 3 seeds per arm (narrows D-042); a speed-up must leave the result unchanged and earn 3% on the whole job, by the procedure of `docs/OPTIMIZATION.md` | project | accepted |
 | D-044 | Training on the Mac may use our own Metal kernels for attention, kept only if they earn 3% on the whole step; PyTorch's stays the default and the reference | project | accepted |
 | D-044 | A change to the dashboard alone is committed without running the tests; speed of building comes first (narrows D-014, D-026) | project | accepted |
-| D-045 | The dashboard shows CPU and GPU use live, from `iostat` and `ioreg`, and stores nothing (narrows D-010) | project | accepted |
+| D-045 | The dashboard shows CPU and GPU use live, from `iostat` and `ioreg`, and stores nothing (narrows D-010) | project | accepted; narrowed by D-047 |
+| D-047 | The dashboard samples CPU, each core, GPU and memory all the time it runs and holds six hours in memory, nothing on disk; `psutil` is added (narrows D-045) | project | accepted |
 
 Status values: `accepted`, `provisional` (in force; revisit at the stated
 point), `superseded by D-nnn`. Either of the first two may be followed by
@@ -1420,3 +1421,24 @@ Append-only below this line. Keep entries short.
   was asked, as AGENTS.md requires, and PyTorch's version is the reference,
   not a variant. INV-4: all six models of EXP-001 train the same way. No
   conflict.
+
+## D-047 — The machine over time, with its cores and memory
+
+- **Date:** 2026-12-30 · **By:** owner (asked for time, memory and every
+  core); the rest by agent.
+- **Decision:** Narrows D-045. The dashboard's server reads CPU, every core,
+  GPU, memory and swap every two seconds for as long as it runs, also while
+  no page is open, and holds the last six hours in memory. Nothing is
+  written to disk. `psutil` replaces `iostat`; memory comes from `vm_stat`
+  because `psutil` leaves out what the compressor holds.
+- **Why:** a chart with holes wherever the page was closed cannot answer
+  what happened during a training run.
+- **Rejected:** writing samples to files: that is the run sampler (M2),
+  which belongs in the run record.
+- **Cost, stated plainly:** two small commands every two seconds; the server
+  itself used 0.23 s of CPU in about 45 s, the commands not counted (laptop,
+  2026-12-30, `ps`). Stop the dashboard during a benchmark; hiding the page
+  is no longer enough.
+- **Consistency:** `psutil` was chosen in D-006 and arrives with its first
+  use (INV-10). D-010: no `macmon`. D-038: the server writes nothing. INV-2:
+  the charts are not evidence for a claim. No conflict.

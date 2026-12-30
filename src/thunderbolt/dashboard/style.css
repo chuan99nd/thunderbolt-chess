@@ -34,9 +34,10 @@ h3 { font-size: 16px; margin: 24px 0 6px; }
 .bar nav a { color: var(--ink-2); text-decoration: none; }
 .bar nav a:hover { color: var(--ink); }
 .bar nav a[aria-current] { color: var(--ink); font-weight: 600; box-shadow: 0 2px 0 var(--s1); }
-.machine { display: flex; gap: 14px; font-size: 13px; color: var(--ink-2); }
-.machine b { display: inline-block; min-width: 4ch; text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
-.machine i { display: block; height: 4px; border-radius: 2px; background: linear-gradient(var(--s1), var(--s1)) 0 / var(--busy) 100% no-repeat var(--grid); }
+.stack { display: grid; gap: 12px; }
+.busy { text-decoration: none; display: flex; gap: 14px; font-size: 13px; color: var(--ink-2); }
+.busy b { display: inline-block; min-width: 4ch; text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+.busy i { display: block; height: 4px; border-radius: 2px; background: linear-gradient(var(--s1), var(--s1)) 0 / var(--busy) 100% no-repeat var(--grid); }
 .tabs { display: flex; overflow-x: auto; gap: 4px; margin: 16px 0; border-bottom: 1px solid var(--axis); }
 .tabs a { padding: 8px 12px; color: var(--ink-2); text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; }
 .tabs a:hover { color: var(--ink); }

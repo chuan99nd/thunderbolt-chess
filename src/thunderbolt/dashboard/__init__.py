@@ -330,8 +330,10 @@ def _document(repo: Path, relative: str) -> str:
 
 
 class _Handler(BaseHTTPRequestHandler):
-    def __init__(self, repo: Path, runs_dir: Path, table: play.Table, *args: Any) -> None:
-        self._repo, self._runs, self._table = repo, runs_dir, table
+    def __init__(
+        self, repo: Path, runs_dir: Path, table: play.Table, sampler: machine.Sampler, *args: Any
+    ) -> None:
+        self._repo, self._runs, self._table, self._sampler = repo, runs_dir, table, sampler
         super().__init__(*args)
 
     def do_GET(self) -> None:
@@ -357,7 +359,7 @@ class _Handler(BaseHTTPRequestHandler):
         if path == "/api/snapshot":
             found: Any = snapshot(self._repo, self._runs)
         elif path == "/api/machine":
-            found = machine.usage()
+            found = self._sampler.since(float(query.get("since", 0)))
         elif path == "/api/curves":
             found = curves(run_folders(self._repo, self._runs)[query["run"]][1])
         elif path in ("/api/match", "/api/game"):
@@ -399,10 +401,12 @@ class _Handler(BaseHTTPRequestHandler):
 
 class _Server(ThreadingHTTPServer):
     table: play.Table
+    sampler: machine.Sampler
 
     def server_close(self) -> None:
         super().server_close()
         self.table.close()
+        self.sampler.close()
 
 
 def serve(
@@ -410,6 +414,8 @@ def serve(
 ) -> ThreadingHTTPServer:
     """A server bound and ready; the caller runs ``serve_forever``."""
     table = play.Table(repo)
-    server = _Server((host, port), partial(_Handler, repo, runs_dir or repo / "runs", table))
-    server.table = table
+    sampler = machine.Sampler()
+    handler = partial(_Handler, repo, runs_dir or repo / "runs", table, sampler)
+    server = _Server((host, port), handler)
+    server.table, server.sampler = table, sampler
     return server

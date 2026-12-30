@@ -12,9 +12,9 @@
   <img class="logo" src="/icon.svg" alt="" width="36" height="36">
   <strong>Thunderbolt Chess</strong>
   <nav>
-    <a href="#overview">Overview</a><a href="#model">Model</a><a href="#experiment">Experiments</a><a href="#play">Play</a>
+    <a href="#overview">Overview</a><a href="#model">Model</a><a href="#experiment">Experiments</a><a href="#play">Play</a><a href="#machine">Machine</a>
   </nav>
-  <div id="machine" class="machine" tabindex="0" hidden></div>
+  <a id="busy" class="busy" href="#machine" hidden></a>
   <select id="version" aria-label="Model version"></select>
   <button id="language" type="button">Tiếng Việt</button>
 </header>
@@ -112,6 +112,14 @@
     <div class="controls"><label>Results of <select id="who"></select></label></div>
     <div id="results"></div>
     <div id="replay"></div>
+  </section>
+
+  <section id="machine">
+    <h1>This machine</h1>
+    <p class="lead">How busy the computer that serves this page is. It is read every two seconds for as long as the dashboard runs, also while this page is closed. The last six hours are held in memory and are gone when the dashboard stops.</p>
+    <div class="controls"><label>Time shown <select id="span"><option value="300">5 minutes</option><option value="1800" selected>30 minutes</option><option value="7200">2 hours</option><option value="21600">6 hours</option></select></label></div>
+    <div id="machine-charts" class="stack"></div>
+    <p class="note">A GPU near 100% is not idle; that does not mean it is used well. Memory counts programs, the system and compressed memory, but not cached files. Swap that keeps growing means memory has run out.</p>
   </section>
 
   <section id="play">

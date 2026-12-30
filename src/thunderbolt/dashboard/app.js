@@ -863,12 +863,133 @@ function showLotGames(view, lot) {
   load();
 }
 
+// ---- the machine: the server samples it all the time, the page asks for what is new while in view
+let samples = [], memoryTotal = null, sampleEvery = 2, cores = [];  // cores: name and place in a sample
+let pointed = null;  // where the pointer rests on the charts, kept across redraws
+const GB = 2 ** 30;
+const METERS = {  // name, colour, value of a sample, how a value reads, top of the axis
+  cpu: ["CPU", "var(--s1)", (s) => s.cpu, (v) => `${v.toFixed(0)}%`, () => 100],
+  gpu: ["GPU", "var(--s2)", (s) => s.gpu, (v) => `${v.toFixed(0)}%`, () => 100],
+  memory: [say`Memory`, "var(--s3)", (s) => s.memory === null ? null : s.memory / GB, (v) => `${v.toFixed(1)} GB`, () => memoryTotal / GB],
+};
+const clock = (t, seconds) => new Date(t * 1000).toLocaleTimeString("en-GB", seconds ? {} : { hour: "2-digit", minute: "2-digit" });
+
+function showBusy() {
+  const now = samples.at(-1);
+  $("busy").hidden = !now;
+  if (!now) return;
+  $("busy").innerHTML = Object.values(METERS).map(([name, , value, , top]) => {
+    const part = value(now) === null || !top() ? null : Math.round(100 * value(now) / top());
+    return `<span>${name} <b>${part === null ? "–" : part + "%"}</b><i style="--busy:${part ?? 0}%"></i></span>`;
+  }).join("");
+}
+
+function drawMachine() {
+  const root = $("machine-charts"), last = samples.at(-1);
+  if (!last) { root.innerHTML = `<p class="note">${say`Waiting for the first sample.`}</p>`; return; }
+  const span = Number($("span").value), x1 = last.time, x0 = x1 - span;
+  const W = Math.max(320, root.clientWidth - 34), H = 170, L = 52, R = 12, T = 8, B = 24;
+  const x = (t) => L + (W - L - R) * (t - x0) / span;
+  const step = Math.max(sampleEvery, span / 450);  // seconds per drawn point
+  const every = [60, 300, 600, 1800, 3600].find((s) => (W - L - R) * s / span >= 70) ?? 7200;
+  const offset = new Date(x1 * 1000).getTimezoneOffset() * 60, times = [];  // round times on the local clock
+  for (let t = Math.ceil((x0 - offset) / every) * every + offset; t <= x1; t += every) times.push(t);
+  const shown = samples.filter((s) => s.time >= x0);
+  root.innerHTML = Object.entries(METERS).map(([id, [name, colour, value, read, top]]) => {
+    const good = shown.filter((s) => value(s) !== null);
+    if (!good.length || !top()) return `<figure class="card"><figcaption>${name}</figcaption><p class="note">${say`Cannot be read on this machine.`}</p></figure>`;
+    const buckets = new Map();
+    for (const s of good) {
+      const k = Math.floor(s.time / step), at = buckets.get(k) ?? { time: 0, sum: 0, n: 0 };
+      buckets.set(k, { time: at.time + s.time, sum: at.sum + value(s), n: at.n + 1 });
+    }
+    const points = [...buckets.values()].map((p) => [p.time / p.n, p.sum / p.n]);
+    const y = (v) => T + (H - T - B) * (1 - v / top());
+    // a gap in the samples, when the machine slept, is left open
+    const lines = [[]];
+    points.forEach((p, i) => { if (i && p[0] - points[i - 1][0] > 3 * step + 4) lines.push([]); lines.at(-1).push(p); });
+    const path = (l) => l.map(([t, v]) => `${x(t).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+    const all = good.map(value), mean = all.reduce((a, b) => a + b, 0) / all.length;
+    const extra = id === "memory" ? `${say` of ${(top()).toFixed(0)} GB`}${last.swap === null ? "" : ` · ${say`swap ${(last.swap / GB).toFixed(1)} GB`}`}` : "";
+    return `<figure class="card" data-meter="${id}"><figcaption>${name} <span class="note">${say`now ${value(last) === null ? "–" : read(value(last))}`}${extra} · ${say`average ${read(mean)}`} · ${say`highest ${read(Math.max(...all))}`}</span></figcaption>
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${say`${name} over time`}">
+      ${[0, .25, .5, .75, 1].map((f) => f * top()).map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(${v ? "--grid" : "--axis"})"/><text class="soft" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${id === "memory" ? `${Number(v.toFixed(1))} GB` : `${v}%`}</text>`).join("")}
+      ${times.map((t) => `<text class="soft" x="${x(t)}" y="${H - 5}" text-anchor="${x(t) > W - R - 18 ? "end" : x(t) < L + 18 ? "start" : "middle"}">${clock(t)}</text>`).join("")}
+      ${lines.map((l) => l.length === 1 ? `<circle cx="${x(l[0][0])}" cy="${y(l[0][1])}" r="2" fill="${colour}"/>` : `<polygon points="${x(l[0][0])},${y(0)} ${path(l)} ${x(l.at(-1)[0])},${y(0)}" fill="${colour}" opacity=".1"/><polyline points="${path(l)}" fill="none" stroke="${colour}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`).join("")}
+      <line class="cross" y1="${T}" y2="${H - B}" stroke="var(--ink-2)" visibility="hidden"/></svg></figure>`;
+  }).join("");
+  root.querySelector('[data-meter="cpu"]')?.insertAdjacentHTML("afterend", coreMap(shown, { W, L, R, x, span, times }));
+  if (pointed) pointAt(pointed);
+  function pointAt([px, py]) {
+    const svg = document.elementFromPoint(px, py)?.closest?.("#machine-charts svg");
+    if (!svg) { pointed = null; tip.hidden = true; return; }
+    const box = svg.getBoundingClientRect(), t = x0 + ((px - box.left) * W / box.width - L) / (W - L - R) * span;
+    const near = shown.reduce((a, b) => Math.abs(b.time - t) < Math.abs(a.time - t) ? b : a);
+    for (const line of root.querySelectorAll(".cross")) {
+      line.setAttribute("x1", x(near.time)); line.setAttribute("x2", x(near.time)); line.setAttribute("visibility", "visible");
+    }
+    const core = svg.dataset.rows && cores[Math.floor(((py - box.top) * W / box.width - CORE_TOP) / CORE_ROW)];
+    showTip(`${clock(near.time, true)}<br>${core ? `${say`core ${core.name}`} <b>${near.cores[core.at].toFixed(0)}%</b><br>` : ""}${Object.values(METERS).map(([name, colour, value, read]) =>
+      `<i class="key" style="background:${colour}"></i>${name} <b>${value(near) === null ? "–" : read(value(near))}</b>`).join("<br>")}`, px, py);
+  }
+  root.onpointermove = (e) => { pointed = [e.clientX, e.clientY]; pointAt(pointed); };
+  root.onpointerleave = () => {
+    pointed = null; tip.hidden = true;
+    for (const line of root.querySelectorAll(".cross")) line.setAttribute("visibility", "hidden");
+  };
+}
+$("span").addEventListener("change", drawMachine);
+
+// every core a row, time to the right, darker is busier
+const CORE_ROW = 20, CORE_TOP = 4;
+function coreMap(shown, { W, L, R, x, span, times }) {
+  if (!cores.length) return "";
+  const H = CORE_TOP + cores.length * CORE_ROW + 24, last = shown.at(-1).cores;
+  const step = Math.max(2 * sampleEvery, span / 150), columns = new Map();
+  for (const s of shown) {
+    const k = Math.floor(s.time / step);
+    columns.set(k, [...(columns.get(k) ?? []), s.cores]);
+  }
+  const wide = (W - L - R) * step / span;
+  const cells = [...columns].flatMap(([k, all]) => cores.map((c, row) => {
+    const busy = all.reduce((sum, one) => sum + one[c.at], 0) / all.length;
+    const left = Math.max(L, x(k * step)), right = Math.min(W - R, x(k * step) + wide);
+    return `<rect x="${left.toFixed(1)}" y="${CORE_TOP + row * CORE_ROW + 1}" width="${(right - left).toFixed(1)}" height="${CORE_ROW - 2}" fill="var(--s1)" opacity="${(busy / 100).toFixed(2)}"/>`;
+  }));
+  const kinds = cores.some((c) => c.kind) ? ` · ${say`P: performance core, E: efficiency core`}` : "";
+  return `<figure class="card" data-meter="cores"><figcaption>${say`CPU cores`} <span class="note">${say`darker is busier; the number is now`}${kinds}</span></figcaption>
+    <svg data-rows="1" viewBox="0 0 ${W} ${H}" role="img" aria-label="${say`Use of every CPU core over time`}">
+    <rect x="${L}" y="${CORE_TOP}" width="${W - L - R}" height="${cores.length * CORE_ROW}" fill="var(--plane)"/>${cells.join("")}
+    ${cores.map((c, row) => `<text class="soft" x="0" y="${CORE_TOP + row * CORE_ROW + 14}">${c.name}</text><text x="${L - 6}" y="${CORE_TOP + row * CORE_ROW + 14}" text-anchor="end">${last[c.at].toFixed(0)}</text>`).join("")}
+    ${times.map((t) => `<text class="soft" x="${x(t)}" y="${H - 5}" text-anchor="${x(t) > W - R - 18 ? "end" : x(t) < L + 18 ? "start" : "middle"}">${clock(t)}</text>`).join("")}
+    <line class="cross" y1="${CORE_TOP}" y2="${H - 24}" stroke="var(--ink-2)" visibility="hidden"/></svg></figure>`;
+}
+
+async function followMachine() {
+  if (!document.hidden) {
+    const fresh = await get(`/api/machine?since=${samples.at(-1)?.time ?? 0}`).catch(() => null);
+    if (fresh) {
+      memoryTotal = fresh.memory_total; sampleEvery = fresh.every;
+      const kinds = fresh.core_kinds, count = {};
+      if (fresh.samples.length) cores = fresh.samples[0].cores.map((_, at) => ({ at, kind: kinds[at] ?? "" }))
+        .sort((a, b) => b.kind.localeCompare(a.kind) || a.at - b.at)  // performance cores first
+        .map((c) => ({ ...c, name: `${c.kind || "#"}${count[c.kind] = (count[c.kind] ?? 0) + 1}` }));
+      samples = [...samples, ...fresh.samples].slice(-6 * 3600 / sampleEvery);
+      showBusy();
+      if (shownPage === "machine" && fresh.samples.length) drawMachine();
+    } else $("busy").hidden = true;  // server stopped: an old number would read as a new one
+  }
+  setTimeout(followMachine, 2000);
+}
+followMachine();
+
 // ---- one section at a time, named by the address: #runs, #data/LOT-001/labels
 const PARTS = {  // part of the site -> its pages, by section id
   overview: { overview: say`Overview` },
   model: { model: say`Architecture`, data: say`Data`, runs: say`Runs` },
   experiment: { experiment: say`Plans`, ideas: say`Proposed improvements`, arena: say`Match results` },
   play: { play: say`Play` },
+  machine: { machine: say`Machine` },
 };
 let shownPage = null;
 function route() {
@@ -886,6 +1007,7 @@ function route() {
   if (page !== shownPage) scrollTo(0, 0);
   shownPage = page;
   if (page === "data" && data) showLot(...rest);
+  if (page === "machine") drawMachine();
 }
 addEventListener("hashchange", route);
 route();
@@ -924,16 +1046,4 @@ setInterval(async () => {
   showDetail();
 }, 15000);
 
-// ---- how busy the machine is now; asked again only while the page is in view, nothing is kept
-async function showMachine() {
-  if (!document.hidden) {
-    const now = await get("/api/machine").catch(() => ({ cpu: null, gpu: null }));
-    $("machine").hidden = false;
-    $("machine").dataset.tip = esc(say`Share of time in use on the machine that serves this page, now. A GPU near 100% is not idle; that does not mean it is used well.`);
-    $("machine").innerHTML = [["CPU", now.cpu], ["GPU", now.gpu]].map(([name, busy]) =>
-      `<span>${name} <b>${busy === null ? "–" : busy + "%"}</b><i style="--busy:${busy ?? 0}%"></i></span>`).join("");
-  }
-  setTimeout(showMachine, 1000);
-}
-showMachine();
 start().catch((error) => { $("standing").textContent = say`Could not load: ${error.message}`; });
