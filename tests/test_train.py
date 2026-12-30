@@ -117,9 +117,6 @@ def test_only_the_matrices_of_linear_layers_decay(version) -> None:
 EXECUTIONS = {
     "micro_batch": {"micro_batch": 4},
     "uneven_micro_batch": {"micro_batch": 5},
-    "prefetch": {"prefetch": 2},
-    "fused": {"fused": True},
-    "all": {"micro_batch": 4, "prefetch": 2, "fused": True},
 }
 
 
@@ -139,15 +136,6 @@ def test_an_execution_setting_leaves_the_weights_as_they_were(version, name) -> 
     moved = (plain - start).norm()
     assert moved > 0
     assert (changed - plain).norm() / moved < 1e-9
-
-
-def test_a_finite_reader_ends_the_same_with_and_without_prefetch(version) -> None:
-    three = [next(batches(4, seed)) for seed in range(3)]
-    for ahead in (0, 2):
-        read = list(train._prepared(version, iter(three), ahead))
-        assert len(read) == 3
-        for raw, batch in zip(three, read, strict=True):
-            assert torch.equal(batch.tokens, version.encode(raw["board"], raw["turn"]))
 
 
 @pytest.mark.slow

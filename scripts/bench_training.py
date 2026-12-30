@@ -1,6 +1,6 @@
 """Compare ways to execute the same training step (docs/OPTIMIZATION.md).
 
-    uv run python scripts/bench_training.py plain micro_batch=256 micro_batch=256,prefetch=2
+    uv run python scripts/bench_training.py plain micro_batch=256
 
 The first variant is the baseline. All take turns in short blocks, so that heat
 and other load fall on each alike. Every variant is also checked against the
@@ -28,8 +28,7 @@ CEILING = 5.47  # TFLOP/s, A-031
 
 def execution(text: str, device: str) -> train.Execution:
     pairs = [] if text == "plain" else [part.split("=") for part in text.split(",")]
-    values = {name: value == "True" if name == "fused" else int(value) for name, value in pairs}
-    return train.Execution(device=device, **values)
+    return train.Execution(device=device, **{name: int(value) for name, value in pairs})
 
 
 def swap_used() -> float:

@@ -13,9 +13,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterator, Mapping
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Any
 
 import numpy as np
 import torch
@@ -52,8 +50,6 @@ class Execution:
 
     device: str = "cpu"
     micro_batch: int | None = None  # samples per pass; their gradients add up to the batch's
-    prefetch: int = 0  # batches prepared ahead by a second thread
-    fused: bool = False  # the optimizer's update as one kernel
 
 
 @dataclass(frozen=True)
@@ -128,9 +124,8 @@ class Training:
             ],
             lr=config.learning_rate,
             betas=config.betas,
-            fused=execution.fused or None,
         )
-        self._batches = _prepared(version, batches, execution.prefetch)
+        self._batches = (prepare(version, batch) for batch in batches)
 
     def step(self) -> dict[str, torch.Tensor]:
         """One update. The metrics stay on the device: reading one waits for it."""
@@ -153,24 +148,3 @@ class Training:
             "train/value_loss": value_sum / size,
             "train/gradient_norm": norm,
         }
-
-
-def _prepared(
-    version: models.Version, batches: Iterator[Mapping[str, Any]], ahead: int
-) -> Iterator[Batch]:
-    """The batches in their order, prepared here or, ``ahead`` of need, by one other thread."""
-    if not ahead:
-        for batch in batches:
-            yield prepare(version, batch)
-        return
-    batches = iter(batches)
-    with ThreadPoolExecutor(1) as worker:
-
-        def one() -> Batch | None:
-            batch = next(batches, None)
-            return None if batch is None else prepare(version, batch)
-
-        waiting = [worker.submit(one) for _ in range(ahead)]
-        while (batch := waiting.pop(0).result()) is not None:
-            waiting.append(worker.submit(one))
-            yield batch
