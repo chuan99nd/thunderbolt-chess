@@ -15,11 +15,14 @@
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { scroll-padding-top: 64px; }
 body { margin: 0; background: var(--plane); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
 a { color: var(--s1); }
 main { max-width: 1120px; margin: 0 auto; padding: 0 16px 80px; }
-section { padding-top: 40px; }
+section { padding-top: 28px; }
+section > h2, #design h2 { margin-top: 40px; }
+article + article { margin-top: 48px; }
 h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -.01em; }
 h2 { font-size: 21px; margin: 0 0 6px; }
 h3 { font-size: 16px; margin: 24px 0 6px; }
@@ -92,3 +95,10 @@ svg .soft { fill: var(--ink-2); }
 @media (max-width: 720px) { .table { grid-template-columns: minmax(0, 1fr); } }
 .point { cursor: pointer; }
 #tip { position: fixed; z-index: 10; pointer-events: none; max-width: 300px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .15); font-size: 13px; }
+.source { border-left: 3px solid var(--grid); padding-left: 16px; }
+.steps-row a { color: var(--ink); text-decoration: none; }
+.steps-row a:hover { border-color: var(--s1); }
+.steps-row b { font-size: 20px; }
+.steps-row p { margin: 4px 0 10px; font-size: 14px; }
+summary .note { margin-left: 6px; }
+@media (max-width: 720px) { .bar nav { order: 1; flex-basis: 100%; } .bar strong { flex: 1; } }

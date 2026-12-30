@@ -111,6 +111,8 @@ def _experiments(repo: Path) -> list[dict[str, Any]]:
                 "id": name,
                 "title": text.splitlines()[0].lstrip("# "),
                 "status": cells[2] if len(cells) > 2 else "unregistered",
+                "hypothesis": cells[3] if len(cells) > 3 else "",
+                "result": cells[4] if len(cells) > 4 else "",
                 "plan": f"{folder}/plan.md",
                 "checks": {
                     "done": len(re.findall(r"^- \[x\]", checks, re.M)),
@@ -120,8 +122,11 @@ def _experiments(repo: Path) -> list[dict[str, Any]]:
                     name: render(section(text, heading), folder)
                     for name, heading in {
                         "question": "1.",
+                        "design": "3.",
+                        "analysis": "4.",
                         "predictions": "5.",
                         "decision": "6.",
+                        "cost": "7.",
                         "checks": "8.",
                     }.items()
                 },

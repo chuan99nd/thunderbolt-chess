@@ -77,13 +77,71 @@ function grouped(blocks) {  // the norms are three small rows; shown as one
   return Object.fromEntries(Object.entries(out).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])));
 }
 
+// Text taken from a document of the repo: shown as written, with where it comes from.
+const quoted = (body, path) => `<div class="prose source" lang="en">${body}<p class="note" lang="${document.documentElement.lang}">${say`Source:`} <a href="${path}">${path.replace("/doc/", "")}</a></p></div>`;
+const table = (head, rows) => `<div class="scroll"><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("")}</table></div>`;
+
+// ---- the overview: the idea, and how far it has come, counted from the records
+function showOverview() {
+  const lots = data.datasets.lots, sum = (name) => lots.reduce((all, l) => all + l.counts[name], 0);
+  const trainings = data.runs.filter((r) => r.kind === "train").length, matches = data.runs.filter((r) => r.kind === "match").length;
+  const cost = version.metadata.budget.measured, reported = data.experiments.filter((x) => x.result).length;
+  const step = (n, name, text, link, fact) => `<a class="card" href="${link}"><span>${n}</span><b>${name}</b><p>${text}</p><span>${fact}</span></a>`;
+  $("steps").innerHTML =
+    step(1, say`Teach`, say`A strong engine plays itself. We keep its moves and how each game ended.`, "#data", say`${whole(sum("games"))} games, ${short(sum("positions"))} positions`) +
+    step(2, say`Learn`, say`A small network studies those positions, to choose moves the way the teacher does.`, "#model", cost ? say`${short(cost.parameters)} parameters` : say`Not measured yet.`) +
+    step(3, say`Measure`, say`Trained networks play matches. The results give a strength, with its uncertainty.`, "#arena", say`matches recorded: ${matches}`) +
+    step(4, say`Improve`, say`Change one thing, predict its effect, compare at equal cost. Keep only what helps.`, "#ideas", say`experiments: ${data.experiments.length}`);
+  $("standing").textContent = data.models.length || matches ? say`Counted from the records at this moment.`
+    : say`The data and the design of the network are there, but no trained model is registered and no match is recorded. Nothing is known yet about how well this design plays.`;
+  const state = (done, text) => `<i class="key" style="background:var(${done ? "--s6" : "--axis"})"></i>${text}`;
+  $("progress").innerHTML = table([say`Stage`, say`State`, say`Evidence`], [
+    [say`Training data`, lots.length ? state(true, say`ready`) : state(false, say`not yet`), lots.map((l) => `<a href="#data/${lotName(l)}">${lotName(l)}</a>`).join(", ") || "—"],
+    [say`Network design`, cost ? state(true, say`built`) : state(false, say`not yet`), `<a href="#model">${esc(version.ref)}</a>`],
+    [say`Trained model`, data.models.length ? state(true, say`registered: ${data.models.length}`) : state(false, say`not yet`), `<a href="#runs">${say`training runs: ${trainings}`}</a>`],
+    [say`Strength measured`, matches ? state(true, say`matches recorded: ${matches}`) : state(false, say`not yet`), `<a href="#arena">${say`Match results`}</a>`],
+    [say`Question answered`, reported ? state(true, say`experiments with a result: ${reported}`) : state(false, say`not yet`), data.experiments.map((x) => `<a href="#experiment">${esc(x.id)}</a>: ${esc(said(x.status))}`).join(", ") || "—"],
+  ]);
+  $("rules").innerHTML = facts([
+    [say`Predict first`, say`We write down what we expect before we look. A surprise then teaches something, instead of being explained away.`],
+    [say`Equal cost`, say`A bigger network is usually stronger. "Better" only counts when both sides spend the same computation.`],
+    [say`One change at a time`, say`If two things change at once, nobody can tell which one mattered.`],
+    [say`Show the uncertainty`, say`Games involve luck. Each measured strength comes with a 95% interval and the number of games behind it.`],
+    [say`Failure is a result`, say`"This idea does not work" is worth knowing, and is reported like a success.`],
+  ]);
+  $("terms").innerHTML = facts([
+    ["Elo", say`A scale of playing strength. Only differences matter: 100 Elo more means about 64% of the points.`],
+    ["FLOP", say`One basic arithmetic operation, an addition or a multiplication. We count them to compare costs fairly on any machine.`],
+    [say`Parameter`, say`A number inside the network that training adjusts. Together they hold what it has learned.`],
+    ["Policy", say`The network's answer to "which move?": a probability for every legal move.`],
+    ["Value", say`The network's answer to "who will win?": the chances of a win, a draw and a loss.`],
+    ["Loss", say`How wrong the network is on its lessons. Training makes it smaller.`],
+    ["Seed", say`The starting number for everything random. Repeating with other seeds shows how much is luck.`],
+    ["Node", say`One position an engine looks at while searching. More nodes, deeper thinking.`],
+    [say`Ply`, say`One move by one side.`],
+    ["Centipawn", say`An engine's unit for an advantage. 0 is level; the higher, the better for the side to move.`],
+    [say`95% interval`, say`The range of values that fit the data. Wide means we know little; a longer match narrows it.`],
+  ]);
+}
+
+// ---- what is recorded about trainings of the chosen version
+function showModelRuns() {
+  const runs = data.runs.filter((r) => r.kind === "train" && JSON.stringify(r.factors.model_config ?? "").includes(version.ref));
+  const kept = data.models.filter((m) => m.model === version.ref);
+  $("model-runs").innerHTML = (runs.length ? table([say`Run`, say`Experiment`, say`Status`, say`Started (UTC)`, say`Headline numbers`], runs.map((r) => [
+    esc(r.run_id), esc(r.experiment ?? "—"), esc(r.status), time(r.started),
+    Object.entries(r.summary).map(([name, s]) => `${esc(name)}: ${measured(s)}`).join("<br>") || "—"])) + `<p><a href="#runs">${say`Compare their curves`}</a></p>`
+    : `<div class="card">${say`<b>This model has not been trained yet.</b> Its runs will appear here with their settings and results: first loss and accuracy, then strength from matches.`}</div>`)
+    + (kept.length ? `<h3>${say`Registered weights`}</h3>${table(["ID", "Step", say`Registered`], kept.map((m) => [esc(m.id), whole(m.step), esc(m.registered)]))}` : "");
+}
+
 function showVersion() {
   const m = version.metadata, h = m.hyperparameters;
   const trained = data.models.filter((x) => x.model === version.ref).length;
   $("model-name").textContent = `${m.name} ${m.version}`;
   const state = !m.code_hash ? say`Specified, no code yet.`
     : trained ? say`Built; registered trainings: ${trained}.` : say`Built, not trained.`;
-  $("model-summary").textContent = `${m.summary.trim()} ${state}`;
+  $("model-summary").textContent = `${said(m.summary.trim())} ${state}`;
   shape = { layers: h.layers, width: h.width, heads: h.heads, ratio: h.feed_forward / h.width };
   card = m.budget.measured;
   const choices = {
@@ -97,14 +155,17 @@ function showVersion() {
     return `<label>${text}<select name="${name}">${all.map((v) =>
       `<option${v === shape[name] ? " selected" : ""}>${v}</option>`).join("")}</select></label>`;
   }).join("") + `<button type="reset">${say`Back to ${esc(m.version)}`}</button>`;
+  const readme = `/doc/${version.readme}`;
+  $("reasons").innerHTML = `
+    <h3>${say`Why it is built this way`}</h3>${quoted(version.sections.reasons, readme)}
+    <h3>${say`What is expected of it`}</h3>${quoted(version.sections.expected, readme)}`;
   $("design").innerHTML = `
-    <h3>${say`What it cannot do`}</h3>${version.sections.limits}
-    <h3>${say`Changes already in mind`}</h3>${version.sections.next}
-    <h3>${say`What others found`}</h3>
-    <details><summary>${say`Research notes on board transformers for chess`}</summary>${data.research}</details>
-    <h3>${say`Why it is built this way`}</h3>${version.sections.reasons}
-    <h3>${say`What is expected of it`}</h3>${version.sections.expected}
-    <p>${say`Full text:`} <a href="/doc/${version.readme}">${esc(version.readme)}</a></p>`;
+    <h2>${say`1. Weaknesses we know of`}</h2>${quoted(version.sections.limits, readme)}
+    <h2>${say`2. Changes we could try`}</h2>${quoted(version.sections.next, readme)}
+    <h2>${say`3. Evidence from others`}</h2>
+    <p class="lead">${say`Published results on similar networks for chess. They suggest where to look first; they prove nothing about xiangqi until measured here.`}</p>
+    <details><summary>${say`Research notes on board transformers for chess`}</summary>${quoted(data.research, "/doc/docs/MODEL_DESIGN.md")}</details>`;
+  showModelRuns();
   drawModel();
 }
 
@@ -137,6 +198,17 @@ function drawModel() {
     : say`Not a registered version. A new shape is a new MINOR version with its own prediction; this shows its cost, not its strength.`;
   $("diagram").innerHTML = version.metadata.name === "board-transformer" ? diagram()
     : say`No drawing for this family; see <a href="/doc/${version.readme}">its README</a>.`;
+  const forBoard = version.metadata.name === "board-transformer", T = version.metadata.hyperparameters.board_points;
+  $("parts").innerHTML = !forBoard ? "" : `<p class="note">${say`Read it from left to right. Hover or tab to a block to see its cost.`}</p>${facts([
+    [say`Embedding`, say`Turns each piece code into a list of ${shape.width} numbers the network can work with, and adds where on the board it stands.`],
+    [say`Attention`, say`Each point looks at all ${T} points and gathers what matters to it, for example which pieces attack it. It does so in several ways at once, one per head.`],
+    [say`Feed-forward`, say`Each point then digests on its own what it has gathered.`],
+    [say`${shape.layers} × layer`, say`The two steps are repeated ${shape.layers} times. Each round builds on the one before, from simple relations to whole situations.`],
+  ])}`;
+  $("outputs").innerHTML = !forBoard ? "" : table([say`Output`, say`Question it answers`, say`Form`], [
+    ["<b>Policy</b>", say`Which move should be played?`, say`A score for each pair of points, from and to: ${T} × ${T}. Illegal moves are struck out, and the rest become probabilities.`],
+    ["<b>Value</b>", say`Who is likely to win?`, say`Three probabilities for the side to move: win, draw, loss.`],
+  ]);
   const now = grouped(card.blocks), was = grouped(base.blocks);
   $("flops").innerHTML = bars(now, was, "flops");
   $("parameters").innerHTML = bars(now, was, "parameters");
@@ -229,7 +301,8 @@ function showPosition() {
   $("game").innerHTML = drawBoard(view.board, { act: true, chosen: picked, marks: from(view.legal, picked), name: say`The game` });
   $("seen").innerHTML = drawBoard(view.tokens, { codes: true, chosen: seenAt, marks: from(view.legal_seen, seenAt), name: say`Network input` });
   $("game-caption").textContent = view.over ? say`Game over` : view.turn ? say`Game: Black to move` : say`Game: Red to move`;
-  $("mask").textContent = `${say`The policy gives ${whole(8100)} logits; ${view.legal.length} of them are legal moves here (${(view.legal.length / 81).toFixed(2)}%) and share the softmax. Codes 1–7 are the mover's pieces, 8–14 the opponent's, 0 is empty.`} ${view.played.length ? say`Played: ${view.played.join(" ")}.` : ""}`;
+  $("codes").textContent = `${say`Codes 1–7 are the mover's pieces, 8–14 the opponent's, 0 is empty.`} ${view.played.length ? say`Played: ${view.played.join(" ")}.` : ""}`;
+  $("mask").textContent = say`For the position on the boards above, ${view.legal.length} of the ${whole(8100)} pairs are legal moves (${(view.legal.length / 81).toFixed(2)}%).`;
 }
 async function loadPosition() {
   picked = null;
@@ -334,21 +407,31 @@ $("play-undo").addEventListener("click", () => {
 
 // ---- experiments
 function showExperiments() {
-  $("experiments").innerHTML = data.experiments.map((x) => `
-    <h2>${esc(x.title)}</h2>
-    <p class="lead">${say`Status: ${esc(x.status)}. Pre-flight: ${x.checks.done} of ${x.checks.all} boxes ticked.`} <a href="/doc/${x.plan}">${say`Full plan`}</a></p>
-    <div class="prose">
-      <details><summary>${say`Question`}</summary>${x.sections.question}</details>
-      <h3>${say`Predictions`}</h3>${x.sections.predictions}
-      <details><summary>${say`Decision rule`}</summary>${x.sections.decision}</details>
-      <details open><summary>${say`Pre-flight`}</summary>${x.sections.checks}</details>
-    </div>`).join("");
+  const part = (title, why, body, x, open) => `<details${open ? " open" : ""}><summary><b>${title}</b> <span class="note">${why}</span></summary>${quoted(body, `/doc/${x.plan}`)}</details>`;
+  $("experiments").innerHTML = data.experiments.map((x) => `<article>
+    <h2>${esc(said(x.title))}</h2>
+    ${facts([
+      [say`Hypothesis`, esc(said(x.hypothesis)) || "—"],
+      [say`Status`, esc(said(x.status))],
+      [say`Ready to run`, say`${x.checks.done} of ${x.checks.all} conditions met`],
+      [say`Result`, esc(said(x.result)) || say`none yet; it is filled in when the report is written`],
+    ])}
+    <h3>${say`The plan, step by step`}</h3>
+    ${part(say`1. Question`, say`What we want to know, and what depends on the answer`, x.sections.question, x)}
+    ${part(say`2. Design`, say`What changes, and what is held equal so that the comparison is fair`, x.sections.design, x)}
+    ${part(say`3. Measurement`, say`Which number decides, and how many games it takes`, x.sections.analysis, x)}
+    ${part(say`4. Prediction`, say`What we expect, written before the first result`, x.sections.predictions, x, true)}
+    ${part(say`5. Decision rule`, say`What we will conclude from each possible outcome`, x.sections.decision, x)}
+    ${part(say`6. Cost`, say`Time and money it will take`, x.sections.cost, x)}
+    ${part(say`7. Conditions before running`, say`Nothing runs until every box is ticked`, x.sections.checks, x)}
+    </article>`).join("");
 }
 
 // ---- runs
 const slots = new Map();  // run ID -> colour slot; a run keeps its colour while it is shown
 const curveCache = new Map();
 const time = (t) => t ? t.slice(0, 16).replace("T", " ") : "—";
+const measured = (s) => `${s.value === null ? "—" : short(s.value)}${s.interval ? ` [${s.interval.map(short).join(", ")}]` : ""}, n = ${whole(s.n)}`;
 const nice = (v) => v === null || v === undefined ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v);
 
 function showRuns() {
@@ -389,7 +472,7 @@ async function showDetail() {
   const headline = [...new Set(runs.flatMap((r) => Object.keys(r.summary)))].sort().map((name) =>
     `<tr><td>${esc(name)}</td>${runs.map((r) => {
       const s = r.summary[name];
-      return `<td>${s ? `${short(s.value)}${s.interval ? ` [${s.interval.map(short).join(", ")}]` : ""}, n = ${whole(s.n)}` : "—"}</td>`;
+      return `<td>${s ? measured(s) : "—"}</td>`;
     }).join("")}</tr>`).join("");
   const metrics = [...new Set(runs.flatMap((r) => Object.keys(curveCache.get(r.run_id))))].sort();
   $("run-detail").innerHTML = `
@@ -781,18 +864,28 @@ function showLotGames(view, lot) {
 }
 
 // ---- one section at a time, named by the address: #runs, #data/LOT-001/labels
+const PARTS = {  // part of the site -> its pages, by section id
+  overview: { overview: say`Overview` },
+  model: { model: say`Architecture`, data: say`Data`, runs: say`Runs` },
+  experiment: { experiment: say`Plans`, ideas: say`Proposed improvements`, arena: say`Match results` },
+  play: { play: say`Play` },
+};
 let shownPage = null;
 function route() {
   const [asked, ...rest] = location.hash.slice(1).split("/");
-  const pages = [...document.querySelectorAll("main > section")];
-  const page = pages.find((s) => s.id === asked) ?? pages[0];
-  for (const s of pages) s.hidden = s !== page;
+  const [part, pages] = Object.entries(PARTS).find(([, inside]) => asked in inside)
+    ?? Object.entries(PARTS)[asked === "position" ? 1 : 0];  // #position is now in the model's page
+  const page = asked in pages ? asked : part;
+  for (const s of document.querySelectorAll("main > section")) s.hidden = s.id !== page;
   for (const a of document.querySelectorAll(".bar nav a"))
-    a.hash === `#${page.id}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
-  $("version").hidden = !["model", "position", "ideas"].includes(page.id);
-  if (page.id !== shownPage) scrollTo(0, 0);
-  shownPage = page.id;
-  if (page.id === "data" && data) showLot(...rest);
+    a.hash === `#${part}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  $("pages").hidden = Object.keys(pages).length < 2;
+  $("pages").innerHTML = Object.entries(pages).map(([id, name]) =>
+    `<a href="#${id}"${id === page ? ' aria-current="page"' : ""}>${name}</a>`).join("");
+  $("version").hidden = !["model", "ideas"].includes(page);
+  if (page !== shownPage) scrollTo(0, 0);
+  shownPage = page;
+  if (page === "data" && data) showLot(...rest);
 }
 addEventListener("hashchange", route);
 route();
@@ -808,6 +901,7 @@ async function start() {
   $("version").innerHTML = data.versions.map((v) => `<option${v === version ? " selected" : ""}>${esc(v.ref)}</option>`).join("");
   data.runs.filter((r) => r.kind === "train").slice(0, 3).forEach((r, i) => slots.set(r.run_id, i + 1));
   route();
+  showOverview();
   showVersion();
   showExperiments();
   showRuns();
@@ -822,9 +916,11 @@ setInterval(async () => {
   if (!fresh) return;
   const live = fresh.runs.some((r) => r.status === "running" && slots.has(r.run_id));
   if (!live && JSON.stringify(fresh.runs) === JSON.stringify(data.runs)) return;
-  data.runs = fresh.runs;
+  Object.assign(data, { runs: fresh.runs, models: fresh.models });
+  showOverview();
+  showModelRuns();
   showArena();
   showRuns();
   showDetail();
 }, 15000);
-start().catch((error) => { $("model-summary").textContent = say`Could not load: ${error.message}`; });
+start().catch((error) => { $("standing").textContent = say`Could not load: ${error.message}`; });

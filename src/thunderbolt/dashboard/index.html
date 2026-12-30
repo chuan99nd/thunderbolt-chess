@@ -10,30 +10,110 @@
 <header class="bar">
   <strong>Thunderbolt Chess</strong>
   <nav>
-    <a href="#model">Model</a><a href="#play">Play</a><a href="#position">Input</a><a href="#ideas">Improve</a>
-    <a href="#data">Data</a><a href="#experiment">Experiment</a><a href="#arena">Arena</a><a href="#runs">Runs</a>
+    <a href="#overview">Overview</a><a href="#model">Model</a><a href="#experiment">Experiments</a><a href="#play">Play</a>
   </nav>
   <select id="version" aria-label="Model version"></select>
   <button id="language" type="button">Tiếng Việt</button>
 </header>
 <main>
+  <nav id="pages" class="tabs" aria-label="Pages of this part"></nav>
+
+  <section id="overview">
+    <h1>How much playing strength can a small compute budget buy?</h1>
+    <p class="lead">Thunderbolt Chess is a laboratory. We build a small neural network that plays xiangqi, and measure which choices make it stronger for the same amount of computation. The aim is not to beat the best engines, but to learn what works and to be able to prove it.</p>
+    <h2>The idea in four steps</h2>
+    <div id="steps" class="tiles steps-row"></div>
+    <h2>Where we stand</h2>
+    <p id="standing" class="lead"></p>
+    <div id="progress" class="scroll"></div>
+    <h2>How we avoid fooling ourselves</h2>
+    <div id="rules"></div>
+    <h2>Words used here</h2>
+    <div id="terms"></div>
+    <p><a href="/doc/docs/VISION.md">The full vision</a></p>
+  </section>
+
   <section id="model">
     <h1 id="model-name"></h1>
     <p id="model-summary" class="lead"></p>
+    <p class="lead">In plain words: the network looks at one position, once, and answers two questions. Which move would the teacher play here? Who is likely to win? It does not try out moves ahead; everything it knows must be in its parameters.</p>
+
+    <h2>1. Input: what the network sees</h2>
+    <p class="lead">The board has 90 points. Each point becomes one number that says which piece stands there. The board is always turned so that the side to move sits at the bottom, so the network need not learn Red and Black separately.</p>
+    <p class="note">Try it: choose a piece, then a marked point, to play a move. The left board is the game; the right one is what the network receives.</p>
+    <div class="controls"><button id="undo" type="button">Take back</button><button id="restart" type="button">Start position</button></div>
+    <div class="two boards">
+      <figure class="card"><figcaption id="game-caption"></figcaption><div id="game"></div></figure>
+      <figure class="card"><figcaption>Network input: 90 piece codes</figcaption><div id="seen"></div></figure>
+    </div>
+    <p id="codes" class="note" role="status"></p>
+
+    <h2>2. Inside: how it thinks</h2>
+    <div id="diagram" class="card scroll"></div>
+    <div id="parts"></div>
+
+    <h2>3. Output: what it answers</h2>
+    <div id="outputs"></div>
+    <p id="mask" class="note" role="status"></p>
+
+    <h2>4. Cost: what one answer takes</h2>
+    <p class="lead">Strength is only comparable at equal cost, so every design carries its price. Fewer FLOPs per evaluation means faster moves and cheaper training.</p>
     <div id="tiles" class="tiles"></div>
     <form id="shape" class="controls"></form>
     <p id="shape-note" class="note" role="status"></p>
-    <div id="diagram" class="card scroll"></div>
     <div class="two">
       <figure class="card"><figcaption>FLOPs per evaluation, by block</figcaption><div id="flops"></div></figure>
       <figure class="card"><figcaption>Parameters, by block</figcaption><div id="parameters"></div></figure>
     </div>
     <p class="note">The dashed mark is the version as registered. Counted on the real network; matrix products only.</p>
     <details><summary>Table of blocks</summary><div id="blocks" class="scroll"></div></details>
+
+    <h2>5. Training runs of this model</h2>
+    <div id="model-runs"></div>
+
+    <h2>6. Reasons and expectations</h2>
+    <div id="reasons"></div>
+  </section>
+
+  <section id="data">
+    <h1>What the model learns from</h1>
+    <p class="lead">A strong engine, the teacher, played against itself. Each position of those games is a lesson: what the board looked like, what the teacher played, and how the game ended.</p>
+    <nav id="lots" class="lots" aria-label="Dataset"></nav>
+    <nav id="lot-tabs" class="tabs" aria-label="About this dataset"></nav>
+    <div id="lot-view"></div>
+  </section>
+
+  <section id="runs">
+    <h1>Runs</h1>
+    <p class="lead">A run is one execution of the machinery: a training, a match or a speed test. Its settings and measurements are kept, so any number shown here can be traced back and repeated.</p>
+    <div id="run-list"></div>
+    <div id="run-detail"></div>
+  </section>
+
+  <section id="experiment">
+    <h1>Experiments</h1>
+    <p class="lead">An experiment is built around a stated question. The question, the prediction and the rule for deciding are written down before the first result exists, so that the result cannot bend them.</p>
+    <div id="experiments"></div>
+  </section>
+
+  <section id="ideas">
+    <h1>Proposed improvements</h1>
+    <p class="lead">Each proposal starts from a known weakness. It becomes an experiment with one change and a written prediction, is compared with the current model at equal cost, and is dropped if it does not earn its place.</p>
+    <div id="design"></div>
+  </section>
+
+  <section id="arena">
+    <h1>Match results</h1>
+    <p class="lead">Strength is measured by playing. Two players meet from many openings, each opening twice with the colours swapped, so that neither the opening nor the first move favours one of them.</p>
+    <p class="note">How to read it: a difference of 0 Elo means an even match, +20 about 53% of the points, +100 about 64%. If the 95% interval contains 0, the match has not shown which player is stronger.</p>
+    <div class="controls"><label>Results of <select id="who"></select></label></div>
+    <div id="results"></div>
+    <div id="replay"></div>
   </section>
 
   <section id="play">
-    <h2>Play against the machine</h2>
+    <h1>Play against the machine</h1>
+    <p class="lead">For getting a feel, not for evidence: these games are not recorded, and one game says little about strength.</p>
     <form id="setup" class="controls"></form>
     <p id="opponent-note" class="note"></p>
     <div class="table">
@@ -45,44 +125,6 @@
         <ol id="play-moves" class="moves"></ol>
       </div>
     </div>
-  </section>
-
-  <section id="position">
-    <h2>What the network reads, and what it may answer</h2>
-    <p class="lead">Choose a piece, then a marked point, to play a move. The left board is the game; the right one is the same position in the mover's view, which is all the network gets.</p>
-    <div class="controls"><button id="undo" type="button">Take back</button><button id="restart" type="button">Start position</button></div>
-    <div class="two boards">
-      <figure class="card"><figcaption id="game-caption"></figcaption><div id="game"></div></figure>
-      <figure class="card"><figcaption>Network input: 90 piece codes</figcaption><div id="seen"></div></figure>
-    </div>
-    <p id="mask" class="note" role="status"></p>
-  </section>
-
-  <section id="ideas">
-    <h2>Where it can be improved</h2>
-    <div id="design" class="prose"></div>
-  </section>
-
-  <section id="data">
-    <h2>Datasets</h2>
-    <nav id="lots" class="lots" aria-label="Dataset"></nav>
-    <nav id="lot-tabs" class="tabs" aria-label="About this dataset"></nav>
-    <div id="lot-view"></div>
-  </section>
-
-  <section id="experiment"><div id="experiments"></div></section>
-
-  <section id="arena">
-    <h2>Arena results</h2>
-    <div class="controls"><label>Results of <select id="who"></select></label></div>
-    <div id="results"></div>
-    <div id="replay"></div>
-  </section>
-
-  <section id="runs">
-    <h2>Runs</h2>
-    <div id="run-list"></div>
-    <div id="run-detail"></div>
   </section>
 </main>
 <div id="tip" role="tooltip" hidden></div>
