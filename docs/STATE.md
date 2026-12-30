@@ -18,7 +18,7 @@ exit gate (the owner's review of vision and invariants) is still open
   stored games. Rating built for two players (D-027): pair-level Elo with
   intervals. Models are versioned folders, weights in a store, empty (D-024, D-037). Tests by change (D-026).
   Recipes and augmentation while reading (D-029); REC-001 and REC-002 are registered on LOT-002.
-- The control `board-transformer/1.0.0` is built, **not trained**; so are the training step (D-043), interface, FLOP counter,
+- The control `board-transformer/1.0.0` is built, **not trained**; so are the training loop (D-043), interface, FLOP counter,
   policy player, run publishing and dashboard with play, datasets and machine use over time (`scripts/dashboard.py`, D-038, D-047).
 
 ## Next
@@ -29,7 +29,7 @@ exit gate (the owner's review of vision and invariants) is still open
 2. Rules engine: implement perpetual chase and test it against the
    reference (D-020, L-009).
 3. The baseline pair is EXP-001 on REC-001 and REC-002: 3 seeds per arm, so 6 models (D-043), about
-   10 laptop hours; owner to confirm the rest of the plan. Next to build: checkpoints, validation, curves.
+   10 laptop hours. The owner said to train by the plan (2026-12-30): learning-rate tuning, then the six models. Matches wait for items 2 and 4.
 4. The frozen opening suite; the round-robin fit; a measured `sigma_game`.
 5. Rules engine speed: paused until a search exists (D-042).
 6. `monitor` steps M2–M8 ([MONITORING_PLAN.md](MONITORING_PLAN.md)); M7 is built in part.
@@ -54,7 +54,8 @@ repeated here.
 
 | Date | What | Evidence |
 | --- | --- | --- |
-| 2026-12-30 | Training step 47% faster with the same gradient: about 4,500 samples/s, 43% of the GPU's ceiling (D-043, D-044, [OPTIMIZATION.md](OPTIMIZATION.md)) | run `20261230T071740518155-benchmark-9359744` |
+| 2026-12-30 | Training step 55% faster than the plain one with the same gradient: about 4,750 samples/s, 45% of the GPU's ceiling (D-043, D-044, [OPTIMIZATION.md](OPTIMIZATION.md)) | run `20261230T075248451276-benchmark-6892935` |
+| 2026-12-30 | Training loop with checkpoints, scores on fixed positions and history (`scripts/train.py`); the whole chain, run to Elo, passed at toy scale in a temporary store | `tests/test_train.py`; a 200-step trial, not kept |
 | 2026-12-30 | Hypotheses and assumptions indexed ([HYPOTHESES.md](HYPOTHESES.md)), every assumption with a check and a criterion ([ASSUMPTIONS.md](ASSUMPTIONS.md)) (D-040, D-041) | `tests/test_repo_integrity.py` |
 | 2026-12-29 | Rules engine agrees with the reference on moves and game end, chase excepted | `uv run pytest` and `uv run pytest -m slow`, 2026-12-29 |
 | 2026-12-29 | Rules engine speed, exploratory: 84.5 M perft leaf nodes/s (median of 5, range 84.0–85.5), laptop | perft 5 from the start position, release build, 2026-12-29; no run record |

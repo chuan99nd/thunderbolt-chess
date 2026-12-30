@@ -113,16 +113,18 @@ class Recipe:
         """ID and hash: what a run records as its data."""
         return f"{self.manifest['id'][:7]}@{self.manifest['recipe_hash'][:12]}"
 
-    def batches(self, split: str, batch_size: int, seed: int) -> Iterator[dict[str, np.ndarray]]:
+    def batches(
+        self, split: str, batch_size: int, seed: int, *, augmented: bool = True
+    ) -> Iterator[dict[str, np.ndarray]]:
         """Endless batches of positions, each with the move played from it.
 
         A batch holds ``lot``, ``game`` and ``ply`` (where each sample came
         from), ``board``, ``turn``, ``rule`` (plies since a capture),
         ``move``, ``outcome`` (the game's result) and the lots' per-ply
-        labels. ``train`` batches are augmented as the recipe says;
-        ``validation`` batches never are. The positions drawn depend on
-        the seed alone, so two recipes that differ only in augmentation
-        read the same positions in the same order.
+        labels. ``train`` batches are augmented as the recipe says unless
+        ``augmented`` is false; ``validation`` batches never are. The
+        positions drawn depend on the seed alone, so two recipes that differ
+        only in augmentation read the same positions in the same order.
         """
         pools = {"train": self._train, "validation": self._validation}[split]
         if any(len(pool) == 0 for pool in pools):
@@ -154,7 +156,7 @@ class Recipe:
                 )
             order = positions.permutation(batch_size)
             batch = {key: np.concatenate([part[key] for part in parts])[order] for key in parts[0]}
-            if split == "train":
+            if split == "train" and augmented:
                 augment.apply(
                     augment.draw(choices, batch_size, self.manifest["augmentation"]),
                     batch["board"],

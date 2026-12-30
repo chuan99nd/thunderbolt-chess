@@ -8,7 +8,7 @@ import pytest
 import torch
 from torch.nn import functional as F
 
-from thunderbolt import models, rules, train
+from thunderbolt import models, monitor, rules, train
 from thunderbolt.rules import Outcome, Position
 
 CONTROL = "board-transformer/1.0.0"
@@ -153,6 +153,79 @@ def test_tiled_attention_gives_the_gradient_of_the_plain_step(version) -> None:
     tiled = train.Execution(device="mps", micro_batch=4, tiled_attention=True)
     ours = gradient(tiled, torch.float32)
     assert (ours - exact).norm() <= 2 * (plain - exact).norm()
+
+
+def test_scores_are_the_losses_and_measures_written_out(version) -> None:
+    raw = next(batches(12))
+    batch, network = train.prepare(version, raw), version.build(0).double()
+    halves = [train.prepare(version, {k: v[i : i + 6] for k, v in raw.items()}) for i in (0, 6)]
+    scores = train.score(network, halves, "cpu")
+    with torch.no_grad():
+        policy, value = train.losses(network, batch)
+        tables, results = network(batch.tokens)
+    assert scores["policy_loss"].sum() == pytest.approx(policy.item())
+    assert scores["value_loss"].sum() == pytest.approx(value.item())
+    for i in range(12):
+        chance, legal = tables[i].flatten().softmax(0), batch.legal[i][~batch.unused[i]]
+        assert scores["legal_mass"][i] == pytest.approx(chance[legal].sum().item())
+        assert scores["top1"][i] == (chance[legal].argmax().item() == batch.played[i].item())
+        win, draw, _ = results[i].softmax(0).tolist()
+        points = {0: 1.0, 1: 0.5, 2: 0.0}[batch.result[i].item()]
+        assert scores["value_error"][i] == pytest.approx(abs(win + draw / 2 - points))
+
+
+def test_mean_by_game_resamples_games() -> None:
+    game = np.repeat(np.arange(200), 50)
+    values = np.repeat(np.random.default_rng(0).normal(size=200), 50)  # one number per game
+    n, mean, low, high = train.mean_by_game(values, game)
+    assert n == 200 and mean == pytest.approx(values.mean())
+    # the width of 200 independent numbers, not of 10,000
+    assert high - low == pytest.approx(2 * 1.96 * values.std() / math.sqrt(200), rel=0.1)
+
+
+def fitted(version, record, **changes):
+    config = replace(CONFIG, steps=6, warmup=2, **changes)
+    training = train.Training(version, batches(16), config, train.Execution(), seed=0)
+    held = {"validation": [train.prepare(version, next(batches(8, seed=5)))]}
+    scores = train.fit(training, record, held, report_every=2, score_every=3, snapshots=[3, 6])
+    return training, held, scores
+
+
+def test_fit_keeps_the_history_and_the_weights(version, tmp_path) -> None:
+    factors = dict.fromkeys(monitor.FACTORS)
+    with monitor.start_run(tmp_path, "train", config={}, factors=factors, exploratory=True) as run:
+        training, held, scores = fitted(version, run)
+    metrics = {}
+    for sample in monitor.read_run(run.directory).metrics:
+        metrics.setdefault(sample["name"], {})[sample["step"]] = sample["value"]
+    assert list(metrics["train/validation_policy_loss"]) == [0, 3, 6]
+    assert list(metrics["train/policy_loss"]) == [2, 3, 5, 6]  # cut short by the scoring
+    assert metrics["train/samples_seen"] == {0: 0, 3: 48, 6: 96}
+    assert metrics["train/learning_rate"][2] == pytest.approx(training.config.rate(1))
+    assert metrics["train/validation_policy_loss"][6] == pytest.approx(
+        scores["validation"]["policy_loss"].mean()
+    )
+    # what is kept is the network that was scored last
+    network = version.build(1)
+    network.load_state_dict(torch.load(run.directory / "final.pt", weights_only=True))
+    again = train.score(network, held["validation"], "cpu")
+    assert again["policy_loss"] == pytest.approx(scores["validation"]["policy_loss"])
+    saved = torch.load(run.directory / "checkpoint-000003.pt", weights_only=True)
+    assert saved["step"] == 3 and saved["optimizer"]["state"]
+    network.load_state_dict(saved["network"])
+    halfway = train.score(network, held["validation"], "cpu")["policy_loss"].mean()
+    assert halfway == pytest.approx(metrics["train/validation_policy_loss"][3])
+
+
+def test_fit_stops_when_a_loss_is_not_a_number(version, tmp_path) -> None:
+    factors = dict.fromkeys(monitor.FACTORS)
+    with (
+        pytest.raises(FloatingPointError, match="not finite"),
+        monitor.start_run(tmp_path, "train", config={}, factors=factors, exploratory=True) as run,
+    ):
+        fitted(version, run, learning_rate=float("inf"))
+    assert monitor.read_run(run.directory).run["status"] == "failed"
+    assert not (run.directory / "final.pt").exists()
 
 
 @pytest.mark.slow

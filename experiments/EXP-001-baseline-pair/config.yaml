@@ -1,0 +1,32 @@
+# What scripts/train.py runs for EXP-001; the reasons are in plan.md.
+experiment: EXP-001
+model: board-transformer/1.0.0
+arms:
+  plain:
+    recipe: REC-001@764ebd6b8e5a
+    learning_rate: null  # set from the tuning runs, before any seed other than 0
+  mirror:
+    recipe: REC-002@d26f3d2e59e4
+    learning_rate: null
+training:
+  steps: 24000
+  batch_size: 1024
+  warmup: 1000
+  weight_decay: 0.01
+  betas: [0.9, 0.999]
+  clip: 1.0
+execution:  # how, not what (docs/OPTIMIZATION.md)
+  device: mps
+  micro_batch: 256
+  tiled_attention: true
+scoring:
+  positions: 50000  # of validation, and of the training split as stored
+  seed: 1000000
+  every: 500
+  report_every: 50
+  snapshots: [16, 8, 4, 2, 1]  # checkpoints after steps / n
+tuning:  # scripts/train.py ... --seed 0 --rate R --steps 3000
+  seed: 0
+  steps: 3000
+  rates: [0.0003, 0.001, 0.003]
+seeds: [1, 2, 3]

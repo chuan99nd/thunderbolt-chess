@@ -24,6 +24,7 @@ from thunderbolt.data import augment
 from thunderbolt.data.recipes import Recipe
 from thunderbolt.policy_player import PolicyPlayer
 from thunderbolt.rules import START_FEN, Position
+from thunderbolt.train import mean_by_game
 
 CONTROL = "board-transformer/1.0.0"
 RECIPE = "REC-001"
@@ -34,13 +35,6 @@ def interval(statistic, n: int, resamples: int = 2000) -> tuple[int, float, floa
     rng = np.random.default_rng(0)
     draws = [statistic(rng.integers(n, size=n)) for _ in range(resamples)]
     return (n, float(statistic(np.arange(n))), *map(float, np.quantile(draws, [0.025, 0.975])))
-
-
-def share_by_game(hit: np.ndarray, game: np.ndarray) -> tuple[int, float, float, float]:
-    """Share of positions that hit; whole games are resampled, their positions being related."""
-    _, unit = np.unique(game, return_inverse=True)
-    hits, sizes = np.bincount(unit, hit), np.bincount(unit)
-    return interval(lambda i: hits[i].sum() / sizes[i].sum(), len(sizes))
 
 
 def _expand(fens: list[tuple[str, int]]) -> Counter:
@@ -97,10 +91,10 @@ def overlap() -> dict:
     known = np.unique(keys[train])
     skewed = train[keys[train] != images[train]]
     return {
-        "data/validation_in_training": share_by_game(
+        "data/validation_in_training": mean_by_game(
             np.isin(keys[validation], known), game[validation]
         ),
-        "data/mirror_in_training": share_by_game(np.isin(images[skewed], known), game[skewed]),
+        "data/mirror_in_training": mean_by_game(np.isin(images[skewed], known), game[skewed]),
     }
 
 
@@ -115,7 +109,7 @@ def candidates() -> dict:
     print(
         len(usable), "of", len(scores), "usable; gap quartiles", np.quantile(gap, (0.25, 0.5, 0.75))
     )
-    return {"data/two_best_within_20cp": share_by_game(gap <= 20, game)}
+    return {"data/two_best_within_20cp": mean_by_game(gap <= 20, game)}
 
 
 def training_rate(blocks: int = 20, steps: int = 10, batch: int = 1024) -> dict:

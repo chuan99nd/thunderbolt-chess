@@ -175,6 +175,16 @@ def test_validation_is_never_augmented_and_batches_follow_the_seed(data: Path) -
     assert not (a["game"] == other["game"]).all()
 
 
+def test_training_positions_can_be_read_as_stored(data: Path) -> None:
+    recipes.write_recipe(PLAIN, data)
+    recipes.write_recipe(MIRRORED | {"augmentation": [{"method": "mirror-lr", "share": 1}]}, data)
+    plain, mirrored = recipes.Recipe("REC-001", data), recipes.Recipe("REC-002", data)
+    stored = next(plain.batches("train", 500, seed=3))
+    as_stored = next(mirrored.batches("train", 500, seed=3, augmented=False))
+    assert all((stored[key] == as_stored[key]).all() for key in stored)
+    assert not (stored["board"] == next(mirrored.batches("train", 500, seed=3))["board"]).all()
+
+
 def test_lots_are_drawn_by_weight(data: Path) -> None:
     lots = [{"id": "LOT-001-toy", "weight": 3}, {"id": "LOT-002-toy", "weight": 1}]
     recipes.write_recipe(PLAIN | {"lots": lots}, data)

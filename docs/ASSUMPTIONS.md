@@ -53,7 +53,7 @@ far to trust it. *Estimated* is our guess, *quoted* somebody else's figure,
 | A-033 † | *Estimated.* The laptop's CPU reaches 1–4 TFLOP/s in float32 ([COMPUTE.md](COMPUTE.md) section 4) | as A-031, on the CPU | `holds` | 2.97 (2.96–2.97, n = 30); same run as A-031 |
 | A-002 † | *Estimated.* Training the control on the laptop runs at 0.1–0.4 TFLOP/s effective, the 0.2 of [COMPUTE.md](COMPUTE.md) section 7 within a factor of 2 | real data and step of EXP-001, batch 1,024, float32, GPU; interval over blocks of steps | `fails` | 1.59 (1.59–1.60, n = 20 blocks), 8 times the assumed rate and 29% of A-031; run `20261230T042358919724-benchmark-65a3d79`. A 75-second run: sustained load and the legal-move mask are not in it |
 | A-036 | *Estimated.* A Colab T4 trains a model this small at 0.5–2 TFLOP/s effective ([COMPUTE.md](COMPUTE.md) section 7) | the measurement of A-002, on that runtime | `untested` | first Colab session |
-| A-037 | *Measured, briefly.* A full training of the control on the laptop keeps at least 2,300 samples per second, legal-move mask included: three quarters of what the run of A-002 gave | the first full EXP-001 training; its slowest hour ≥ 2,300 | `untested` | needs the training loop. One minute with the mask gives about 4,500 (2026-12-30, [OPTIMIZATION.md](OPTIMIZATION.md)) |
+| A-037 | *Measured, briefly.* A full training of the control on the laptop keeps at least 2,300 samples per second, legal-move mask included: three quarters of what the run of A-002 gave | the first full EXP-001 training; its slowest hour ≥ 2,300 | `untested` | the first of the six trainings will show it. One minute with the mask gives about 4,750 (2026-12-30, [OPTIMIZATION.md](OPTIMIZATION.md)) |
 
 **Prices**
 
@@ -106,7 +106,7 @@ follow from base quantities. One that does names them.
 | A-027 | A decoder trained on moves knows the board: a linear probe reads at least 99% of points correctly at ply 100 | probe on held-out games | `untested` | if it holds, the argument of H-011 loses force |
 | A-028 | An incremental NNUE evaluation costs at most 1/50 of the control's, in ms on the laptop | interleaved timing, one CPU thread each | `untested` | needs the NNUE family |
 | A-029 | With search, a value output replaced by a constant costs at least 50 Elo | same network, same evaluations per move | `untested` | needs a search |
-| A-030 | The training code can fit: loss on 256 fixed positions falls below 0.05 nats for the policy | the overfit test of INV-9 | `untested` | needs the training loop |
+| A-030 | The training code can fit: loss on 256 fixed positions falls below 0.05 nats for the policy | the overfit test of INV-9 | `holds` | `tests/test_train.py`, slow test, plain and fast layers, 2026-12-30; one batch of 256, seed 0 |
 
 ## Compute
 

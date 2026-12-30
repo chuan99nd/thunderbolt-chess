@@ -1,4 +1,4 @@
-"""One training step, for every model version (docs/METHODOLOGY.md section 9).
+"""The training loop, for every model version (docs/METHODOLOGY.md section 9).
 
 What a training computes and how it is executed are kept apart.
 :class:`Config` holds what decides the result: the samples, the loss, the
@@ -6,21 +6,23 @@ optimizer. :class:`Execution` holds what may only change speed and memory: a
 setting belongs there when the weights after a step are the same up to
 rounding, which ``tests/test_train.py`` checks for each (docs/OPTIMIZATION.md).
 
-Not built yet: checkpoints, validation and the loss history.
+:func:`fit` runs a training to its end and keeps its history: losses and rate
+as it goes, scores on fixed positions at intervals, and checkpoints.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator, Mapping
+import time
+from collections.abc import Collection, Iterator, Mapping
 from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 import numpy as np
 import torch
 from torch.nn import functional as F
 
-from thunderbolt import metal_attention, models, rules
+from thunderbolt import metal_attention, models, monitor, rules
 
 NO_MOVE = 65535
 
@@ -85,13 +87,17 @@ def prepare(version: models.Version, batch: Mapping[str, np.ndarray]) -> Batch:
     )
 
 
+def _legal_logits(policy: torch.Tensor, batch: Batch) -> torch.Tensor:
+    return policy.flatten(1).gather(1, batch.legal).masked_fill(batch.unused, -torch.inf)
+
+
 def losses(network: torch.nn.Module, batch: Batch) -> tuple[torch.Tensor, torch.Tensor]:
     """Policy and value cross-entropy summed over the batch (D-031, D-035, D-036).
 
     The policy's softmax runs over the legal moves only.
     """
     policy, value = network(batch.tokens)
-    logits = policy.flatten(1).gather(1, batch.legal).masked_fill(batch.unused, -torch.inf)
+    logits = _legal_logits(policy, batch)
     return (
         F.cross_entropy(logits, batch.played, reduction="sum"),
         F.cross_entropy(value, batch.result, reduction="sum"),
@@ -144,11 +150,15 @@ class Training:
             lr=config.learning_rate,
             betas=config.betas,
         )
+        self.waited = 0.0  # seconds spent on the loader so far
         self._batches = (prepare(version, batch) for batch in batches)
 
     def step(self) -> dict[str, torch.Tensor]:
         """One update. The metrics stay on the device: reading one waits for it."""
-        policy, value = accumulate(self.network, next(self._batches), self.execution)
+        started = time.perf_counter()
+        batch = next(self._batches)
+        self.waited += time.perf_counter() - started
+        policy, value = accumulate(self.network, batch, self.execution)
         norm = torch.nn.utils.clip_grad_norm_(self.network.parameters(), self.config.clip)
         for group in self.optimizer.param_groups:
             group["lr"] = self.config.rate(self.step_count)
@@ -160,3 +170,110 @@ class Training:
             "train/value_loss": value,
             "train/gradient_norm": norm,
         }
+
+
+@torch.no_grad()
+def score(
+    network: torch.nn.Module, batches: Collection[Batch], device: str
+) -> dict[str, np.ndarray]:
+    """How the network does on fixed positions: one number per position and measure.
+
+    ``policy_loss`` and ``value_loss`` are those of :func:`losses`; ``top1`` is
+    whether the move played is rated highest; ``value_error`` the distance
+    between the expected and the actual score, a draw being a half;
+    ``legal_mass`` what the policy gives to legal moves before it is masked.
+    """
+    found: dict[str, list[torch.Tensor]] = {}
+    for whole in batches:
+        batch = whole.part(0, len(whole.result), device)
+        policy, value = network(batch.tokens)
+        logits, chance = _legal_logits(policy, batch), value.softmax(1)
+        total = policy.flatten(1).logsumexp(1)
+        measures = {
+            "policy_loss": F.cross_entropy(logits, batch.played, reduction="none"),
+            "value_loss": F.cross_entropy(value, batch.result, reduction="none"),
+            "top1": (logits.argmax(1) == batch.played).float(),
+            "value_error": (chance[:, 0] + chance[:, 1] / 2 - (1 - batch.result / 2)).abs(),
+            "legal_mass": (logits.logsumexp(1) - total).exp(),
+        }
+        for name, values in measures.items():
+            found.setdefault(name, []).append(values)
+    return {name: torch.cat(values).cpu().numpy() for name, values in found.items()}
+
+
+def mean_by_game(
+    values: np.ndarray, game: np.ndarray, resamples: int = 2000
+) -> tuple[int, float, float, float]:
+    """The number of games, the mean over positions, and its 95% bootstrap interval.
+
+    Whole games are resampled: positions of one game are related.
+    """
+    _, unit = np.unique(game, return_inverse=True)
+    sums, sizes = np.bincount(unit, values), np.bincount(unit)
+    draws = np.random.default_rng(0).integers(len(sizes), size=(resamples, len(sizes)))
+    means = sums[draws].sum(1) / sizes[draws].sum(1)
+    low, high = np.quantile(means, [0.025, 0.975])
+    return len(sizes), float(sums.sum() / sizes.sum()), float(low), float(high)
+
+
+def fit(
+    training: Training,
+    record: monitor.Run,
+    held: Mapping[str, Collection[Batch]],
+    *,
+    report_every: int,
+    score_every: int,
+    snapshots: Collection[int],
+) -> dict[str, dict[str, np.ndarray]]:
+    """Trains to the last step, keeping the history in ``record`` and weights beside it.
+
+    ``held`` names sets of fixed positions; each is scored before the first
+    step, every ``score_every`` steps and at the end, and the last scores are
+    returned. A checkpoint with the optimizer's state is kept after each step
+    in ``snapshots``; ``final.pt`` is the network's state dict alone. A loss
+    that is no longer a number ends the run.
+    """
+    config, network, device = training.config, training.network, training.execution.device
+    window: list[torch.Tensor] = []
+    started, waited = time.perf_counter(), training.waited
+
+    def score_all(step: int) -> dict[str, dict[str, np.ndarray]]:
+        scores = {name: score(network, batches, device) for name, batches in held.items()}
+        for name, measures in scores.items():
+            for measure, values in measures.items():
+                record.log(f"train/{name}_{measure}", float(values.mean()), step)
+        record.log("train/samples_seen", step * config.batch_size, step)
+        return scores
+
+    scores = score_all(0)
+    for step in range(1, config.steps + 1):
+        if not window:
+            started, waited = time.perf_counter(), training.waited
+        metrics = training.step()
+        window.append(torch.stack(list(metrics.values())))
+        if len(window) == report_every or step == config.steps or step % score_every == 0:
+            means = torch.stack(window).mean(0).tolist()  # waits for the device
+            seconds = time.perf_counter() - started
+            for name, value in zip(metrics, means, strict=True):
+                record.log(name, value, step)
+            record.log("train/learning_rate", config.rate(step - 1), step)
+            speed = len(window) * config.batch_size / seconds
+            record.log("train/samples_per_second", speed, step)
+            record.log("train/data_wait_share", (training.waited - waited) / seconds, step)
+            window.clear()
+            if not all(map(math.isfinite, means)):
+                raise FloatingPointError(f"a loss or the gradient is not finite at step {step}")
+        if step % score_every == 0 or step == config.steps:
+            scores = score_all(step)
+        if step in snapshots:
+            state = {
+                "step": step,
+                "config": asdict(config),
+                "network": network.state_dict(),
+                "optimizer": training.optimizer.state_dict(),
+            }
+            torch.save(state, record.directory / f"checkpoint-{step:06d}.pt")
+            record.event("checkpoint", step=step)
+    weights = {name: value.cpu() for name, value in network.state_dict().items()}
+    torch.save(weights, record.directory / "final.pt")
+    return scores

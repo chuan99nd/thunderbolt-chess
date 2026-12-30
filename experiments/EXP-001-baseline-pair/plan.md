@@ -6,9 +6,11 @@
   that carries the variance between seeds (D-042); 3 seeds, by the owner,
   and the faster step (D-043)
 - **Plan committed at:** (commit hash, filled in right after committing this file)
-- **Status of this plan:** a draft for the owner. Sections 3, 4 and 7 hold
-  choices the owner has not confirmed (marked **proposed**); nothing is
-  run before they are.
+- **Status of this plan:** in force for the trainings since 2026-12-30,
+  when the owner said to train the models by it. That accepts the training
+  config, the tuning and the cost. The matches and the extension of section
+  4, still marked **proposed**, are fixed as written from the first
+  training on; the owner may object until the first match.
 
 Every number below that is not a count is an estimate on paper, right
 within a factor of 2 at best ([COMPUTE.md](../../docs/COMPUTE.md)
@@ -61,7 +63,7 @@ The agent predicts H1 false and H2 true (section 5).
   same model and the same number of training steps, so inference FLOPs
   and training FLOPs are equal by construction. This is the "better
   training recipe" row of [COMPUTE.md](../../docs/COMPUTE.md) section 2.
-- **Training config (proposed):**
+- **Training config:**
 
   | Setting | Value |
   | --- | --- |
@@ -70,10 +72,10 @@ The agent predicts H1 false and H2 true (section 5).
   | batch size, steps | 1,024 × 24,000 = 24.6 M samples, about 4 passes over the training split |
   | gradient clipping | global norm 1.0 |
   | precision, dropout | float32; none |
-  | execution | 256 samples per pass, four passes added into each step's gradient; attention by our kernels (D-044; [OPTIMIZATION.md](../../docs/OPTIMIZATION.md)) |
+  | execution | 256 samples per pass, four passes added into each step's gradient; attention and linear layers in our fast versions (D-044; [OPTIMIZATION.md](../../docs/OPTIMIZATION.md)) |
   | initialization | the framework's defaults for each layer type |
 
-- **Tuning (proposed):** the peak learning rate is chosen for each
+- **Tuning:** the peak learning rate is chosen for each
   arm from 3e-4, 1e-3 and 3e-3, each trained for 3,000 steps with seed 0
   on a schedule compressed to that length, by policy loss on the
   validation split. Each arm uses its own winner, so neither is favoured
@@ -92,7 +94,7 @@ The agent predicts H1 false and H2 true (section 5).
   | ms per move on the laptop; peak memory | not estimated before the first measurement |
   | samples seen; training FLOPs | 24.6 M; `3 × 0.17e9 × 24.6e6` ≈ 1.3e16 per run |
   | tuning overhead | 3 runs of 1/8 length ≈ 0.5e16 |
-  | training hours, compute units, VND | about 1.5 h per run on the laptop at the measured 4,502 samples per second, 2.4 TFLOP/s; 0; 0 |
+  | training hours, compute units, VND | about 1.4 h per run on the laptop at the measured 4,750 samples per second, 2.5 TFLOP/s; 0; 0 |
   | dataset; generation CPU-hours; prior knowledge | LOT-002; 18.4; Pikafish at 20,000 nodes (move played and game result only) |
 
 - **Controls:** the plain arm is the baseline. A uniform-random mover
@@ -237,8 +239,8 @@ how many seeds a later arm needs.
 
 ## 7. Cost
 
-- **Laptop time (proposed):** 6 runs and two sweeps of 3/8 run each, 6.75
-  run-lengths × 1.52 h ≈ **10 hours** of training at the measured 4,502
+- **Laptop time:** 6 runs and two sweeps of 3/8 run each, 6.75
+  run-lengths × 1.44 h ≈ **10 hours** of training at the measured 4,750
   samples per second ([OPTIMIZATION.md](../../docs/OPTIMIZATION.md)); two nights. Scoring
   100,000 positions every 500 steps is not in it: about 7% more. The first estimate, 110
   hours for 6 runs, rested on an assumed rate 8 times too low (A-002).
@@ -256,18 +258,17 @@ how many seeds a later arm needs.
 
 Nothing here runs until every box is ticked. Most of it is not built.
 
-- [ ] the owner has confirmed the proposed choices of sections 3, 4, 7
-- [ ] LOT-002, REC-001 and REC-002 are registered (done 2026-12-29);
+- [x] the owner has confirmed the choices of sections 3 and 7 (2026-12-30);
+      those of section 4 before the first match
+- [x] LOT-002, REC-001 and REC-002 are registered (done 2026-12-29);
       their hashes are in `config.yaml`
-- [ ] PyTorch is installed (D-015); the shared interface, the version's
+- [x] PyTorch is installed (D-015); the shared interface, the version's
       `model.py`, the training loop and the policy player adapter exist,
       each with tests, including that a
-      position and its colour-swapped image give the same input (D-030).
-      *2026-12-30: built and tested but for the loop around the training
-      step: checkpoints, validation, curves*
-- [ ] the model overfits a tiny batch (done 2026-12-30,
-      `tests/test_train.py`); the whole chain has run at toy scale on the
-      laptop (INV-9)
+      position and its colour-swapped image give the same input (D-030)
+- [x] the model overfits a tiny batch (`tests/test_train.py`); the whole
+      chain, from a 200-step training to an Elo, has run at toy scale on the
+      laptop (INV-9; both 2026-12-30)
 - [x] the FLOP counter agrees with a hand calculation on a tiny model
       (INV-5), and its count replaces the estimates above
       (`tests/test_compute.py`, 2026-12-29)
@@ -278,11 +279,12 @@ Nothing here runs until every box is ticked. Most of it is not built.
 - [ ] each run is longer than an hour, so the efficiency gate has passed
       on the laptop and its output is in `results/`
       ([MONITORING_PLAN.md](../../docs/MONITORING_PLAN.md) section 4)
-- [ ] a toy run has given a measured rate, and the cost of section 7 is
-      redone from it
+- [x] a toy run has given a measured rate, and the cost of section 7 is
+      redone from it (2026-12-30)
 
-The training may run before chase and the suite exist; the matches may
-not. Results on proxies alone conclude nothing here
+The training may run before chase and the suite exist, and before the
+assumptions are settled: most need trained models, and D-041 bars a
+verdict, not a training. The matches may not. Results on proxies alone conclude nothing here
 ([METHODOLOGY.md](../../docs/METHODOLOGY.md) section 6).
 
 ## 9. Known risks and systematics
