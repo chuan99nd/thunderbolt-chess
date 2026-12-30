@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterator, Mapping
+from contextlib import nullcontext
 from dataclasses import dataclass
 
 import numpy as np
@@ -20,6 +21,7 @@ import torch
 from torch.nn import functional as F
 
 from thunderbolt import models, rules
+from thunderbolt.metal_attention import TiledAttention
 
 NO_MOVE = 65535
 
@@ -50,6 +52,7 @@ class Execution:
 
     device: str = "cpu"
     micro_batch: int | None = None  # samples per pass; their gradients add up to the batch's
+    tiled_attention: bool = False  # our kernels in place of PyTorch's, on a Mac's GPU (D-044)
 
 
 @dataclass(frozen=True)
@@ -96,6 +99,21 @@ def losses(network: torch.nn.Module, batch: Batch) -> tuple[torch.Tensor, torch.
     )
 
 
+def accumulate(
+    network: torch.nn.Module, batch: Batch, execution: Execution
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Adds the gradient of the batch's mean loss; returns the mean policy and value losses."""
+    size, policy_sum, value_sum = len(batch.result), 0.0, 0.0
+    micro = execution.micro_batch or size
+    with TiledAttention() if execution.tiled_attention else nullcontext():
+        for start in range(0, size, micro):
+            part = batch.part(start, start + micro, execution.device)
+            policy, value = losses(network, part)
+            ((policy + value) / size).backward()
+            policy_sum, value_sum = policy_sum + policy.detach(), value_sum + value.detach()
+    return policy_sum / size, value_sum / size
+
+
 class Training:
     """A network in training. ``batches`` yields what :meth:`Recipe.batches` does."""
 
@@ -129,22 +147,15 @@ class Training:
 
     def step(self) -> dict[str, torch.Tensor]:
         """One update. The metrics stay on the device: reading one waits for it."""
-        config, device = self.config, self.execution.device
-        batch, size = next(self._batches), config.batch_size
-        micro = self.execution.micro_batch or size
-        policy_sum = value_sum = 0.0
-        for start in range(0, size, micro):
-            policy, value = losses(self.network, batch.part(start, start + micro, device))
-            ((policy + value) / size).backward()
-            policy_sum, value_sum = policy_sum + policy.detach(), value_sum + value.detach()
-        norm = torch.nn.utils.clip_grad_norm_(self.network.parameters(), config.clip)
+        policy, value = accumulate(self.network, next(self._batches), self.execution)
+        norm = torch.nn.utils.clip_grad_norm_(self.network.parameters(), self.config.clip)
         for group in self.optimizer.param_groups:
-            group["lr"] = config.rate(self.step_count)
+            group["lr"] = self.config.rate(self.step_count)
         self.optimizer.step()
         self.optimizer.zero_grad()
         self.step_count += 1
         return {
-            "train/policy_loss": policy_sum / size,
-            "train/value_loss": value_sum / size,
+            "train/policy_loss": policy,
+            "train/value_loss": value,
             "train/gradient_norm": norm,
         }

@@ -56,11 +56,7 @@ class Timed:
 def gradient(version, raw, run: train.Execution, dtype: torch.dtype) -> torch.Tensor:
     """The unclipped gradient of one whole batch, as ``Training.step`` adds it up."""
     network = version.build(0).to(run.device, dtype)
-    batch, size = train.prepare(version, raw), len(raw["turn"])
-    micro = run.micro_batch or size
-    for start in range(0, size, micro):
-        part = batch.part(start, start + micro, run.device)
-        (sum(train.losses(network, part)) / size).backward()
+    train.accumulate(network, train.prepare(version, raw), run)
     return torch.cat([p.grad.flatten().cpu().double() for p in network.parameters()])
 
 

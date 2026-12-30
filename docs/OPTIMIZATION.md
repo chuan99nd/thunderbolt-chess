@@ -61,6 +61,8 @@ what was kept before it.
 | 2 | `prefetch=2` | 1.07 | the loader took 19 ms of 350 and waits for nothing on the GPU; finding legal moves adds a few |
 | 3 | `fused=True` | 1.01, dropped | the update touches 0.84 M numbers; the step reads 1,024 samples through six layers |
 
+| 4 | `tiled_attention=1` (D-044), beside 256 per pass | 1.16 | 1.17–1.19 on the network's passes alone (section 6); loader and optimizer are not sped up |
+
 Not candidates: float16 and bfloat16 change the arithmetic, and gave under
 10% in the exploratory table of [COMPUTE.md](COMPUTE.md) section 4.
 `torch.compile` was 25% slower there.

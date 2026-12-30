@@ -138,6 +138,23 @@ def test_an_execution_setting_leaves_the_weights_as_they_were(version, name) -> 
     assert (changed - plain).norm() / moved < 1e-9
 
 
+@pytest.mark.skipif(not torch.backends.mps.is_available(), reason="needs a Mac's GPU")
+def test_tiled_attention_gives_the_gradient_of_the_plain_step(version) -> None:
+    # single precision: read against double, and against the error of the plain step
+    batch = train.prepare(version, next(batches(16)))
+
+    def gradient(execution: train.Execution, dtype: torch.dtype) -> torch.Tensor:
+        network = version.build(0).to(execution.device, dtype)
+        train.accumulate(network, batch, execution)
+        return torch.cat([p.grad.flatten().cpu().double() for p in network.parameters()])
+
+    exact = gradient(train.Execution(), torch.float64)
+    plain = gradient(train.Execution(device="mps"), torch.float32)
+    tiled = train.Execution(device="mps", micro_batch=4, tiled_attention=True)
+    ours = gradient(tiled, torch.float32)
+    assert (ours - exact).norm() <= 2 * (plain - exact).norm()
+
+
 @pytest.mark.slow
 def test_the_control_can_fit_256_positions(version) -> None:
     # A-030, INV-9: policy loss under 0.05 nats on a fixed batch

@@ -20,11 +20,11 @@ Read this table before recording any decision. One row per entry; the
 | D-007 | Money against time: every plan has a budget and a deadline; cheapest runtime that meets the deadline | project | accepted; narrowed by D-021 |
 | D-008 | Data in `data/` is committed through Git LFS | project | accepted |
 | D-009 | The compute budget is a profile of axes with a budget card; estimate first, then measure | project | accepted |
-| D-010 | No `macmon` on the laptop; Mac metrics from built-in commands only (narrows D-006) | project | accepted |
+| D-010 | No `macmon` on the laptop; Mac metrics from built-in commands only (narrows D-006) | project | accepted; narrowed by D-045 |
 | D-011 | `lessons/` records collaboration, surprises and lessons, under honesty rules; updated at hand-off | project | accepted; narrowed by D-013 |
 | D-012 | Training data is a factor: typed immutable lots, immutable recipes, lineage stored with the model, factor diff | project | accepted; narrowed by D-023 |
 | D-013 | Lessons are one short file each; collaboration is told as short scenes; surprises fold into lessons (narrows D-011) | project | accepted |
-| D-014 | Work directly on `main`; agents commit on their own when work is done and green | project | accepted |
+| D-014 | Work directly on `main`; agents commit on their own when work is done and green | project | accepted; narrowed by D-044 |
 | D-015 | The ML framework is PyTorch (answers Q-005; narrows D-003) | project | accepted |
 | D-016 | INV-2 reworded: evidence of the kind that fits the claim | invariant | accepted |
 | D-017 | Corrections from the independent review: gate threshold, one paid-run checklist, state each fact once (narrows D-001) | project | accepted |
@@ -36,7 +36,7 @@ Read this table before recording any decision. One row per entry; the
 | D-023 | Lots are stored as compact binary arrays in two schemas, games and packed positions; decoding is done in the C core (narrows D-012) | project | accepted |
 | D-024 | Registered models live in an immutable store outside git, shared by every checkout; their manifests are in git | project | accepted; narrowed by D-037 |
 | D-025 | The arena meets every player through one interface, owns the game, and stores every game with its cost | project | provisional |
-| D-026 | Tests are selected by what a change can reach; the fast suite still runs whole before a commit | project | accepted |
+| D-026 | Tests are selected by what a change can reach; the fast suite still runs whole before a commit | project | accepted; narrowed by D-044 |
 | D-027 | Rating of a two-player match: pair-level Elo with a delta-method and a bootstrap interval; a one-sided match has no Elo interval | project | accepted |
 | D-028 | Augmentation is applied at load time and declared in manifests; lots hold original data only | project | accepted; narrowed by D-029 |
 | D-029 | A recipe gives each augmentation a share; the baseline is trained as a pair, plain and augmented, reading the same positions | project | accepted; narrowed by D-030 |
@@ -54,6 +54,9 @@ Read this table before recording any decision. One row per entry; the
 | D-041 | Every hypothesis names the assumptions it is argued from; each assumption has a check and a criterion fixed beforehand; no verdict on a hypothesis before they hold (narrows D-040) | project | accepted |
 | D-042 | Optimising the rules engine is paused until a search exists (narrows D-021); EXP-001 is costed at the measured rate and proposes 8 seeds per arm | project | accepted; narrowed by D-043 |
 | D-043 | EXP-001 runs 3 seeds per arm (narrows D-042); a speed-up must leave the result unchanged and earn 3% on the whole job, by the procedure of `docs/OPTIMIZATION.md` | project | accepted |
+| D-044 | Training on the Mac may use our own Metal kernels for attention, kept only if they earn 3% on the whole step; PyTorch's stays the default and the reference | project | accepted |
+| D-044 | A change to the dashboard alone is committed without running the tests; speed of building comes first (narrows D-014, D-026) | project | accepted |
+| D-045 | The dashboard shows CPU and GPU use live, from `iostat` and `ioreg`, and stores nothing (narrows D-010) | project | accepted |
 
 Status values: `accepted`, `provisional` (in force; revisit at the stated
 point), `superseded by D-nnn`. Either of the first two may be followed by
@@ -1350,3 +1353,70 @@ Append-only below this line. Keep entries short.
   of the script. INV-4: every arm uses the same execution. INV-10: rejected
   settings are removed from the code. INV-12: predicted, measured, kept or
   dropped. No conflict.
+
+## D-044 — Dashboard changes skip the tests
+
+- **Date:** 2026-12-30 · **By:** owner; the boundary and the look at the
+  page by agent.
+- **Decision:** Narrows D-014. Narrows D-026. A commit that touches only
+  the dashboard (`src/thunderbolt/dashboard/`, `scripts/dashboard.py`,
+  `tests/test_dashboard.py`) needs no `pytest`, fast or slow. Look at the
+  changed page once, run `ruff` if Python changed, and commit. Good enough is
+  enough. A commit that touches anything else follows D-026.
+- **Why:** the dashboard is a view: it writes nothing and no model, rating or
+  measurement depends on it. On 2026-12-30 a logo change waited about five
+  minutes for `uv run pytest --changed -m slow`, mostly a rules-engine test.
+- **Rejected:** running `tests/test_dashboard.py` each time: the owner puts
+  speed first. It stays in the fast suite, so the next other commit runs it.
+- **Cost, stated plainly:** a broken page, or a figure shown wrongly, can be
+  committed and found later. A number used for a claim is therefore read
+  from its raw file (INV-2), not from the page.
+- **Consistency:** INV-5 covers instruments; the dashboard displays their
+  results and is not one. INV-9 is about paid runs, and still asks for green
+  tests. INV-14: a test that is seen failing is still explained. No conflict.
+
+## D-045 — Live CPU and GPU use on the dashboard
+
+- **Date:** 2026-12-30 · **By:** owner (chose a live display without
+  history); sources by agent.
+- **Decision:** The dashboard's header shows CPU and GPU use of the machine
+  that serves it, read from `iostat` and `ioreg` when the page asks, about
+  every two seconds and only while the page is in view. Nothing is stored.
+  What cannot be read is shown as a dash, never as zero. Narrows D-010: GPU
+  activity can be read on the Mac without sudo or `macmon`.
+- **Evidence:** `ioreg -r -d 1 -c IOAccelerator` read 0% idle and 96–99%
+  under a loop of matrix products on `mps`; one reading about 2 s after the
+  load still said 91% (laptop, 2026-12-30, by hand).
+- **Rejected:** `psutil` now: it arrives with the sampler (M2), which should
+  then replace the CPU half of `dashboard/machine.py`.
+- **Cost, stated plainly:** the field is undocumented by Apple and may change
+  with macOS. The page runs two small commands per reading; hide it during a
+  benchmark. Power and temperature are still not sampled.
+- **Consistency:** D-010's ban on `macmon` stands. D-038: read-only, nothing
+  stored. INV-2: the display is not evidence for a claim. No conflict.
+
+## D-044 — Our own attention kernels, for training on the Mac
+
+- **Date:** 2026-12-30 · **By:** owner (agreed in chat to a second
+  implementation of attention, told its cost); design by agent.
+- **Decision:**
+  1. `thunderbolt.metal_attention` computes self-attention forward and
+     backward without writing its table to memory. It is switched on by
+     `train.Execution(tiled_attention=True)`; the default is PyTorch's.
+  2. It is kept under the rule of [OPTIMIZATION.md](OPTIMIZATION.md)
+     section 2: at least 3% on the whole training step, at most twice
+     PyTorch's error against double precision.
+  3. It is for training only. Models are not changed, playing uses
+     PyTorch's attention, and so does training on any other machine.
+- **Why:** PyTorch's backward pass writes and reads a 90 × 90 table per head
+  several times, and memory is what this GPU is short of.
+- **Rejected:** changing the model's code (it would also play slower);
+  kernels for the weight gradient of linear layers (no gain on the whole
+  network); layer norm (about 4% more for another kernel).
+- **Cost, stated plainly:** about 200 lines, Metal and its wrapper, that only
+  a Mac can test. A PyTorch release with a better backward pass makes them
+  dead weight; the benchmark compares the two in a minute.
+- **Consistency:** INV-10 asks for one implementation per concept; the owner
+  was asked, as AGENTS.md requires, and PyTorch's version is the reference,
+  not a variant. INV-4: all six models of EXP-001 train the same way. No
+  conflict.
