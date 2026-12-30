@@ -57,6 +57,7 @@ repeated here.
 
 | Date | What | Evidence |
 | --- | --- | --- |
+| 2026-12-30 | Four hypotheses on attention heads and activations, none expected to gain much; cheap checks come first (H-019 to H-022, A-046 to A-052, Q-017). No plan yet | [MODEL_DESIGN.md](MODEL_DESIGN.md) section 3 |
 | 2026-12-30 | Four hypotheses from a read of the literature, each an arm on the control at little or no cost per move: rule-derived inputs, a table of attention biases, a reply output, a bias generated from the position (H-014 to H-017; A-039 to A-043). No plan yet | [MODEL_DESIGN.md](MODEL_DESIGN.md) section 3 |
 | 2026-12-30 | Training step 55% faster than the plain one with the same gradient: about 4,750 samples/s, 45% of the GPU's ceiling (D-043, D-044, [OPTIMIZATION.md](OPTIMIZATION.md)) | run `20261230T075248451276-benchmark-6892935` |
 | 2026-12-30 | EXP-001 tuning, eight runs and one failed: 3e-3 gives the lowest validation policy loss in both arms (2.33 and 2.31 after 3,000 steps). A defect of our attention kernels found and corrected on the way ([OPTIMIZATION.md](OPTIMIZATION.md) section 9, L-021) | `experiments/EXP-001-baseline-pair/results/` |

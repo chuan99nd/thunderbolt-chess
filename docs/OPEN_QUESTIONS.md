@@ -25,6 +25,7 @@ it alone.
 | Q-014 | Does training on the teacher's own positions leave the model weak in the positions its own play reaches? | agent proposes | before the first lot after LOT-002 |
 | Q-015 | Do gains measured without search hold once a search uses the network? | agent proposes | before a design is chosen for Phase 4 |
 | Q-016 | Does the learning rate that wins a short sweep also win a full training? | agent proposes | before the first arm after EXP-001 is tuned |
+| Q-017 | How many attention heads, of what design, and which activation? | owner, on agent's proposal | before the arms after EXP-002 are planned |
 
 ## Notes
 
@@ -233,3 +234,46 @@ that could hide or invent the effects we look for.
 - **What follows:** supported → arms go on being tuned at 3,000 steps.
   Refuted → sweeps get longer or finer, and the rate of the control is
   chosen again. EXP-001 compares its arms at one rate either way.
+
+### Q-017 — Heads and activation
+
+Asked by the owner, 2026-12-30. Evidence: [MODEL_DESIGN.md](MODEL_DESIGN.md)
+section 3. Arguments: [HYPOTHESES.md](HYPOTHESES.md). Every claim is about
+Elo at equal FLOPs per evaluation, policy play without search, and each arm
+changes one thing. 20 Elo is the smallest effect that matters, as in EXP-002.
+
+- **H-019.** 8 heads of depth 16 are at least 20 Elo stronger than the
+  control's 4 of depth 32.
+- **H-020.** 8 heads whose attention tables are mixed by a learned 8 × 8
+  matrix before the softmax and another after it, feed-forward 211 to pay
+  for it, are at least 20 Elo stronger than 8 heads without mixing.
+- **H-021.** GEGLU with 170 units is at least 20 Elo stronger than the
+  control's 256 units with GELU. GEGLU and not SwiGLU: the two do equally
+  well in the sources, and GEGLU changes only the gate.
+- **H-022.** ReLU in place of GELU is within 20 Elo of the control, either
+  way.
+
+**Predictions (INV-12), by the agent, before any code, `UNVERIFIED`:**
+
+| | Elo expected | Chance that it is true |
+| --- | --- | --- |
+| H-019 | +5, anywhere in −15 to +25 | 10% |
+| H-020 | +5, anywhere in −15 to +30 | 10% |
+| H-021 | 0, anywhere in −20 to +25 | 7% |
+| H-022 | −2, anywhere in −15 to +10 | 95%, but A-052 more likely fails than holds |
+
+So none is expected to be a large gain, and three seeds see a true gain of
+20 Elo in at most 40% of cases (EXP-002 plan, section 4). Proposed order,
+cheapest first, each step able to end the matter:
+
+1. **Checks without a training:** A-048 on the CPU; A-046 and A-052 on the
+   GPU, minutes each, once it is free.
+2. **Checks on the trained control:** A-047 and A-051, after EXP-001.
+3. **A look at the curve,** about 50 minutes, exploratory: 2, 4, 8 and 16
+   heads, 3,000 steps, seed 0. One seed; it can show a cliff, not a small gain.
+4. **Trainings,** only for what is left and after EXP-002: about 5 laptop
+   hours per arm with its sweep, about 10 for H-020.
+
+The number of heads may depend on the attention bias: the chess report of
+gains from thin heads had one. If a bias arm of EXP-002 enters the baseline,
+H-019 is asked again on that baseline.

@@ -48,6 +48,10 @@ A-016, A-017 and A-022. `—` in the last column means no test is planned.
 | H-016 | A second policy output trained on the opponent's reply and dropped in play against none | [EXP-002 plan](../experiments/EXP-002-input-and-attention-arms/plan.md), section 2 | ELO, A-042 | EXP-002 |
 | H-017 | An attention bias generated from the position against a learned table that is the same in every position | [EXP-002 plan](../experiments/EXP-002-input-and-attention-arms/plan.md), section 2 | ELO, A-025, A-043 | EXP-002 |
 | H-018 | The learning rate picked by a short sweep, in a full training | [Q-016](OPEN_QUESTIONS.md) | A-018, A-044, A-045 | — |
+| H-019 | Eight attention heads of depth 16 against four of depth 32, same width | [Q-017](OPEN_QUESTIONS.md) | ELO, A-046, A-047, A-048 | — |
+| H-020 | Heads that exchange their attention patterns against heads that do not | [Q-017](OPEN_QUESTIONS.md) | ELO, A-049 | — |
+| H-021 | A gated feed-forward layer (GEGLU) against the plain one with GELU | [Q-017](OPEN_QUESTIONS.md) | ELO, A-050, A-051 | — |
+| H-022 | ReLU in place of GELU: as strong, and faster to train | [Q-017](OPEN_QUESTIONS.md) | ELO, A-052 | — |
 
 ## Arguments
 
@@ -132,3 +136,32 @@ From the assumptions to the hypothesis, and what is left if one is wrong.
   validation shows learning and not memory (A-018). *Against it:* a short
   run rewards the rate that falls fastest, and in a full training a lower
   one has eight times as long to catch up.
+- **H-019.** In chess models most heads follow how one kind of piece moves.
+  Xiangqi has seven kinds and two sides; four heads per layer must share
+  them. More heads at the same width cost no FLOPs, so if heads are what is
+  short (A-047), if a head of depth 16 can still pick out the points it
+  needs (A-048) and if the time stays close (A-046), strength is free.
+  *Against it:* in language models quality is flat over the middle of the
+  range and falls at both ends, and the control already has 24 heads over
+  its six layers. The chess report of gains from thin heads was made with a
+  generated bias, which tells a head where to look; the control has none,
+  so its keys must carry that too.
+- **H-020.** Thin heads match poorly because each pattern is made from few
+  numbers. Mixing the heads' tables, before and after the softmax, lets one
+  pattern draw on all of them, which is where published gains grow with the
+  number of heads. It is read against the arm of H-019, not the control.
+  *Against it:* language models only; no chess source tries it; and it
+  needs the whole table in memory, so our fast kernels (D-044) cannot be
+  used (A-049). A gain at equal FLOPs may be a loss at equal time.
+- **H-021.** A gate lets one unit multiply two features, "this piece" and
+  "in that place", where a plain unit only adds them. Two language studies
+  find a gain at equal compute, far above their spread between runs. It can
+  help only if the feed-forward layers do real work here (A-051).
+  *Against it:* the two chess sources that tried a gate found nothing, or
+  a slight loss, and one suspects that chess models lean little on this
+  layer. This is the direct evidence, so the agent expects no gain.
+- **H-022.** Among functions without a gate the language studies find
+  final losses within 0.01 of each other for ReLU, GELU and Swish. If the
+  choice does not matter for strength, the cheapest one wins, provided it
+  saves enough time to notice (A-052). *Against it:* ReLU units can die,
+  and GELU is only 13 of the 235 ms of a pass, of which ReLU saves a part.
