@@ -119,7 +119,7 @@ From the assumptions to the hypothesis, and what is left if one is wrong.
   from the position can state that; a table cannot, and the blocks must
   work it out. Of the encodings read, it is the one with a measured gain
   beyond the table, if that carries over (A-025) and stays cheap at 90
-  points (A-043). *Against it:* the gain is from a summary of one table;
+  points (A-043). *Against it:* the gain is one table, one training run per arm;
   the shared projection alone adds a third to the control's parameters,
   which 5.8 M positions may not fill; and H-014 hands the model the same
   knowledge through the input, so the two may not add up. It is read
