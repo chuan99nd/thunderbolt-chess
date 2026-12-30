@@ -130,7 +130,7 @@ optimization work looks first.
 | GPU ceiling, float32 | 5.47 TFLOP/s (A-031, 2026-12-30) |
 | GPU memory bandwidth | 226 GB/s (A-032, 2026-12-30) |
 | CPU ceiling, float32 | 2.97 TFLOP/s (A-033, 2026-12-30) |
-| Training the control, effective | 1.59 TFLOP/s, 29% of the GPU's ceiling (A-002, 2026-12-30) |
+| Training the control, effective | 2.02 TFLOP/s, 37% of the GPU's ceiling ([OPTIMIZATION.md](OPTIMIZATION.md), 2026-12-30); 1.59 before (A-002) |
 | Monitoring tools | macOS built-ins, no sudo (checked 2026-12-29); what is and is not measured: D-010 |
 
 Intervals, commands and run IDs are in [ASSUMPTIONS.md](ASSUMPTIONS.md).
@@ -157,7 +157,8 @@ record, laptop swapping at the time). The ceiling is one product of
 | bfloat16 | 3,224 (3,172–3,260) |
 | `torch.compile` | 2,200 (2,111–2,215) |
 
-Each is a candidate change under INV-12, not a result.
+These were candidates, not results. What came of them, and a split taken
+without swapping: [OPTIMIZATION.md](OPTIMIZATION.md).
 
 Used for: rules engine, data generation, smoke tests, small training runs,
 arena matches, and as the **primary reference inference device** (D-002).
@@ -356,4 +357,3 @@ the same training FLOPs go further on better data. Every lot manifest
 Yield is the operational definition of quality here: a dataset is better if
 the same model, given the same training compute, plays better. The other
 rows explain *why* one dataset yields more than another.
-

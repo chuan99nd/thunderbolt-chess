@@ -35,6 +35,7 @@ Measured by `scripts/bench_training.py`.
 | same result, in exact arithmetic | weights after 3 steps in double precision, `tests/test_train.py` | relative difference of the update below 1e-9 |
 | same result, on the device | relative error of a batch's gradient in float32 against double precision on the CPU | at most 2 × the reference's own error |
 | same work | model version, samples and their order, batch size, optimizer, schedule, FLOPs | equal by construction: only `train.Execution` differs, or the version's code with the test above |
+| playing | time per evaluation, when the change touches a model's code (added 2026-12-30, after `baddbmm` passed every other check) | not slower on CPU or GPU, for one position and for 64 |
 | memory | GPU memory of the variant alone; swap | at most 1.1 × the reference's; swap does not grow by more than 100 MB |
 
 **Utilization** — `3 × FLOPs per evaluation × samples per second` over the
@@ -64,3 +65,34 @@ Not candidates: float16 and bfloat16 change the arithmetic, and gave under
 
 | Date | Change | Predicted | Measured ratio [95%] | Guardrails | Verdict | Run |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-30 | 512 samples per pass | 1.00 | 0.986 [0.983, 0.992] | hold | dropped | `20261230T063600447955-benchmark-fffed24` |
+| 2026-12-30 | **256 samples per pass** | 1.25 | 1.256 [1.238, 1.271] | hold; memory 5.4 → 2.2 GB | **kept** | `20261230T063600447955-benchmark-fffed24` |
+| 2026-12-30 | 128 samples per pass | 1.2 | 1.212 [1.204, 1.227] | hold | dropped: slower than 256 | `20261230T063600447955-benchmark-fffed24` |
+| 2026-12-30 | 64 samples per pass | 1.0 | 1.106 [1.101, 1.118] | hold | dropped: slower than 256 | `20261230T063600447955-benchmark-fffed24` |
+| 2026-12-30 | batches prepared by a second thread | 1.07 | 1.003 [0.999, 1.012] | hold | dropped, code removed | `20261230T063745060548-benchmark-fffed24` |
+| 2026-12-30 | the optimizer's update as one kernel (`fused`) | 1.01 | 1.004 [0.997, 1.023] | hold | dropped, code removed | `20261230T063745060548-benchmark-fffed24` |
+| 2026-12-30 | attention by `baddbmm` in place of PyTorch's own | 1.04, from timing attention alone | 1.041 [1.039, 1.044] | gradient holds; **playing is slower**: 10% (CPU) and 15% (GPU) for one position, 65% and 29% for 64 | dropped | exploratory, scratch script, no record |
+| 2026-12-30 | 256 per pass against the plain step, afresh | — | **1.272 [1.261, 1.300]** | hold; gradient error 2.1e-7 against 2.5e-7 plain | confirmed | `20261230T064220464628-benchmark-3ef6f68` |
+
+The ratio of a row is against what was kept before it. Runs are on the
+laptop, 12 to 24 blocks of 3 or 4 steps, about a minute each: they say
+nothing about hours of heat (A-037).
+
+## 5. Where it stands
+
+3,858 samples per second, 36.9% of the ceiling, from 3,004 and 28.7%. The
+loader waits 1% of a step, so the step is bound by the GPU.
+
+What is left is mostly not matrix products. Timed alone (exploratory, 256 per
+pass, per 1,024 samples): attention 27 ms a layer, of which 13 are the
+90 × 90 table — scaling, softmax and two products; feed-forward 12;
+the two norms 4. Six layers of these add up to about 260 ms of a step of 266.
+Passing over large tables moves memory and counts no FLOPs, so utilization
+stays low however well the products run. Raising it further means changing
+the model or the precision, which are experiments, not optimizations.
+
+Why 256 is faster than 512 is **not known**. The linear layers gain most
+(5.2 → 3.5 ms), the attention table hardly; a cache that holds the smaller
+arrays would do that (`UNVERIFIED`). So the best size is a property of this
+model on this machine: another width, GPU or PyTorch version needs step 1
+again.

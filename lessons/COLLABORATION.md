@@ -291,3 +291,6 @@ of a quarter of the batch ran 28% faster per sample.
 costed. Proven? No: exploratory, on a machine that was swapping. Cost: a
 first script that held every variant in memory and made it swap more. →
 COMPUTE.md section 4*
+
+*2026-12-30, later: measured. 27% faster with the same gradient, 37% of the
+ceiling; the rest is mostly work that counts no FLOPs. → D-043, L-015*

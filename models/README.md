@@ -154,6 +154,32 @@ strength-against-training curve.
 A slug says which training this is, not how good it is: `plain-s1`, not
 `best`. What the network is, the version already says.
 
+### Naming several trainings of one version
+
+Three things vary, and each has one place:
+
+| What varies | Where it is written | Example |
+| --- | --- | --- |
+| the network | the version | `board-transformer/1.0.0` |
+| the data | first word of the slug | `plain`, `mirror` |
+| the seed | end of the slug | `s1` |
+
+So a slug is `<data>-s<seed>`, and every combination is a model of its own.
+Another seed or other data never makes a new version; a new network never
+hides in a slug. Two versions may both have a `plain-s1`: the `MDL` number
+tells them apart, so a model is never called by its slug alone. A table of
+models has the version as its heading and one row per data, one column per
+seed:
+
+> `board-transformer/1.0.0`
+>
+> | Data | s1 | s2 | s3 |
+> | --- | --- | --- | --- |
+> | `plain` (REC-001) | MDL-001 | MDL-002 | MDL-003 |
+> | `mirror` (REC-002) | MDL-004 | MDL-005 | MDL-006 |
+
+An example: numbers are given in the order of registering.
+
 ### Manifest
 
 Written by the script, never by hand.

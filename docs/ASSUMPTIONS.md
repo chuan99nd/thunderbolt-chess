@@ -53,7 +53,7 @@ far to trust it. *Estimated* is our guess, *quoted* somebody else's figure,
 | A-033 † | *Estimated.* The laptop's CPU reaches 1–4 TFLOP/s in float32 ([COMPUTE.md](COMPUTE.md) section 4) | as A-031, on the CPU | `holds` | 2.97 (2.96–2.97, n = 30); same run as A-031 |
 | A-002 † | *Estimated.* Training the control on the laptop runs at 0.1–0.4 TFLOP/s effective, the 0.2 of [COMPUTE.md](COMPUTE.md) section 7 within a factor of 2 | real data and step of EXP-001, batch 1,024, float32, GPU; interval over blocks of steps | `fails` | 1.59 (1.59–1.60, n = 20 blocks), 8 times the assumed rate and 29% of A-031; run `20261230T042358919724-benchmark-65a3d79`. A 75-second run: sustained load and the legal-move mask are not in it |
 | A-036 | *Estimated.* A Colab T4 trains a model this small at 0.5–2 TFLOP/s effective ([COMPUTE.md](COMPUTE.md) section 7) | the measurement of A-002, on that runtime | `untested` | first Colab session |
-| A-037 | *Measured, briefly.* A full training of the control on the laptop keeps at least 2,300 samples per second, legal-move mask included: three quarters of what the run of A-002 gave | the first full EXP-001 training; its slowest hour ≥ 2,300 | `untested` | needs the training loop |
+| A-037 | *Measured, briefly.* A full training of the control on the laptop keeps at least 2,300 samples per second, legal-move mask included: three quarters of what the run of A-002 gave | the first full EXP-001 training; its slowest hour ≥ 2,300 | `untested` | needs the training loop. One minute with the mask gives 3,858 (2026-12-30, [OPTIMIZATION.md](OPTIMIZATION.md)) |
 
 **Prices**
 
@@ -132,5 +132,5 @@ Every assumption that `fails` has a row here. Rows are never deleted.
 | Date | Assumption | Contradicted by | What rests on it | Resolution |
 | --- | --- | --- | --- | --- |
 | 2026-12-29 | A-016 | 1 of 400 repetition-heavy games ruled differently (D-020) | every comparison by games: H-001 to H-003 and H-005 to H-013 | open: implement perpetual chase |
-| 2026-12-30 | A-002 | 1.59 TFLOP/s measured against 0.2 assumed | the laptop times in [COMPUTE.md](COMPUTE.md) section 7; the cost of EXP-001: about 14 hours of training by the measured rate, not 110; the number of runs weighed in D-032 | resolved 2026-12-30, owner: EXP-001 uses the measured rate and proposes 8 seeds; the rate is checked again as A-037 |
+| 2026-12-30 | A-002 | 1.59 TFLOP/s measured against 0.2 assumed | the laptop times in [COMPUTE.md](COMPUTE.md) section 7; the cost of EXP-001: about 14 hours of training by the measured rate, not 110; the number of runs weighed in D-032 | resolved 2026-12-30, owner: EXP-001 uses the measured rate, with 3 seeds (D-043); the rate is checked again as A-037 |
 | 2026-12-30 | A-007 | 0.29% of a move measured against 10% assumed | the consistency argument of [D-021](DECISIONS.md), whose revisit clause this meets for play without search | resolved 2026-12-30, owner: optimisation paused (D-042); with a search it is checked again as A-038 |

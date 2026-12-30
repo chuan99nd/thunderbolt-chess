@@ -2,8 +2,9 @@
 
 - **Kind:** confirmatory
 - **Author / date:** agent, at the owner's request · 2026-12-29; revised
-  2026-12-30, before any run: cost from a measured rate, 8 seeds, an
-  analysis that carries the variance between seeds (D-042)
+  2026-12-30, before any run: cost from a measured rate and an analysis
+  that carries the variance between seeds (D-042); 3 seeds, by the owner,
+  and the faster step (D-043)
 - **Plan committed at:** (commit hash, filled in right after committing this file)
 - **Status of this plan:** a draft for the owner. Sections 3, 4 and 7 hold
   choices the owner has not confirmed (marked **proposed**); nothing is
@@ -69,6 +70,7 @@ The agent predicts H1 false and H2 true (section 5).
   | batch size, steps | 1,024 × 24,000 = 24.6 M samples, about 4 passes over the training split |
   | gradient clipping | global norm 1.0 |
   | precision, dropout | float32; none |
+  | execution | 256 samples per pass, four passes added into each step's gradient ([OPTIMIZATION.md](../../docs/OPTIMIZATION.md)) |
   | initialization | the framework's defaults for each layer type |
 
 - **Tuning (proposed):** the peak learning rate is chosen for each
@@ -90,7 +92,7 @@ The agent predicts H1 false and H2 true (section 5).
   | ms per move on the laptop; peak memory | not estimated before the first measurement |
   | samples seen; training FLOPs | 24.6 M; `3 × 0.17e9 × 24.6e6` ≈ 1.3e16 per run |
   | tuning overhead | 3 runs of 1/8 length ≈ 0.5e16 |
-  | training hours, compute units, VND | about 2.2 h per run on the laptop at the measured 1.59 TFLOP/s (A-002); 0; 0 |
+  | training hours, compute units, VND | about 1.8 h per run on the laptop at the measured 3,858 samples per second, 2.0 TFLOP/s; 0; 0 |
   | dataset; generation CPU-hours; prior knowledge | LOT-002; 18.4; Pikafish at 20,000 nodes (move played and game result only) |
 
 - **Controls:** the plain arm is the baseline. A uniform-random mover
@@ -100,21 +102,36 @@ The agent predicts H1 false and H2 true (section 5).
 - **Evaluation assets:** the frozen opening suite, which does not exist
   yet; its version and hash go into `config.yaml`. Matches use 500 of
   its openings, the same for every match.
-- **Seeds (proposed):** 8 per arm: 1 to 8. One seed fixes the initial
+- **Seeds:** 3 per arm: 1 to 3 (owner, 2026-12-30, D-043). One seed fixes the initial
   weights and the order of the data, so run *s* of one arm and run *s*
   of the other start from the same weights and read the same positions.
-  Seed 0 is used for tuning only. Why 8, from
+  Seed 0 is used for tuning only. What each number buys, from
   [power.py](power.py) at `sigma_game` 0.4 (simulated; `tau` is unknown):
 
   | Seeds per arm | Training hours | Chance to see a 20 Elo gain, `tau` = 5 / 10 | Half-width of the interval, Elo |
   | --- | --- | --- | --- |
-  | 3 | 15 | 40% / 23% | 25 / 37 |
-  | 5 | 24 | 84% / 53% | 13 / 19 |
-  | 6 | 29 | 93% / 66% | 11 / 17 |
-  | **8** | **38** | **99% / 83%** | **9 / 13** |
-  | 10 | 46 | 100% / 92% | 8 / 12 |
+  | **3** | **12** | **40% / 23%** | **25 / 37** |
+  | 5 | 19 | 84% / 53% | 13 / 19 |
+  | 6 | 23 | 93% / 66% | 11 / 17 |
+  | 8 | 30 | 99% / 83% | 9 / 13 |
+  | 10 | 37 | 100% / 92% | 8 / 12 |
 
-  Of these, eight is the fewest that keeps 80% when seeds spread by 10 Elo.
+  Three seeds miss a true gain of 20 Elo more often than they see it. The
+  owner took that for a first pass; section 4 says how seeds may be added.
+- **Six models of one version** (owner, D-043): two recipes by three seeds.
+  The network is the same, so the version stays `board-transformer/1.0.0`;
+  data and seed are in the name
+  ([models/README.md](../../models/README.md)):
+
+  | Data | seed 1 | seed 2 | seed 3 |
+  | --- | --- | --- | --- |
+  | REC-001 | `plain-s1` | `plain-s2` | `plain-s3` |
+  | REC-002 | `mirror-s1` | `mirror-s2` | `mirror-s3` |
+
+  Each final checkpoint is registered under its own `MDL-nnn` and has its
+  own curves, matches and Elo with its interval, and all six are reported.
+  Weights are never averaged, votes never pooled, and no model is picked as
+  the best of its arm: that would credit the recipe with luck.
 - **Curves:** validation and a fixed training subset of 50,000 positions
   each are scored every 500 steps, per output head, against samples seen
   and training FLOPs, with the learning rate beside each point
@@ -134,26 +151,33 @@ The agent predicts H1 false and H2 true (section 5).
 
   | Match | Pairings | Opening pairs each | Games |
   | --- | --- | --- | --- |
-  | H1 | mirrored *s* against plain *s*, for *s* = 1 to 8 | 500 | 8,000 |
-  | H2 | every two plain seeds: 28 pairings | 500 | 28,000 |
-  | anchor | each of the 16 models against the random mover | 100 | 3,200 |
+  | H1 | mirrored *s* against plain *s*, for *s* = 1 to 3 | 500 | 3,000 |
+  | H2 | every two plain seeds: 3 pairings | 500 | 3,000 |
+  | anchor | each of the 6 models against the random mover | 100 | 1,200 |
 
-- **Analysis of H1:** each of the 8 pairings gives one Elo difference
+- **Analysis of H1:** each of the 3 pairings gives one Elo difference
   (`rating.estimate`, D-027). The result is their mean with a 95% Student
-  interval, 7 degrees of freedom. The training is the unit, not the game:
-  the scatter of the 8 differences holds both the noise of the games and
+  interval, 2 degrees of freedom. The training is the unit, not the game:
+  the scatter of the 3 differences holds both the noise of the games and
   the variance between seeds, so A-022 is not needed.
-- **Analysis of H2:** a seed's rating is the sum of its 7 Elo differences
-  to the others, divided by 8. `tau²` is the variance of the 8 ratings
-  minus what the games add, `mean(SE²) / 8`; its 95% interval comes from
-  the chi-square distribution with 7 degrees of freedom. Elo differences
+- **Analysis of H2:** a seed's rating is the sum of its 2 Elo differences
+  to the others, divided by 3. `tau²` is the variance of the 3 ratings
+  minus what the games add, `mean(SE²) / 3`; its 95% interval comes from
+  the chi-square distribution with 2 degrees of freedom. Elo differences
   are taken to add up; the residuals of the fit are reported.
-- **Sample size:** fixed at 8 seeds and 500 pairs per pairing. No match and
-  no training is added or dropped on a score. A run that crashes is
-  repeated with the same seed.
-- **What 8 seeds cannot do:** show H2 true unless `tau` is near 3 or less;
-  at 5 they do so in about 1 case in 9. H2 will most likely end as an
-  estimate with an interval, which is what later plans need.
+- **Sample size:** fixed at 3 seeds and 500 pairs per pairing. No match and
+  no training is added or dropped on a score, but for the one extension
+  below. A run that crashes is repeated with the same seed.
+- **Extension (proposed):** if section 6 ends at line 4, the owner may add
+  seeds 4 to 8 to both arms, once and all five. The analysis is then redone
+  on all 8 with a 97.5% interval in place of 95%, so that looking twice
+  reads a gain or a loss into nothing at most 7.5% of the time. The result
+  on 3 seeds is reported either way.
+- **What 3 seeds cannot do:** settle H2. Their interval for `tau` runs from
+  about half the estimate to six times it, so H2 is shown in at most 1 case
+  in 16 if `tau` is 3 or more (power.py). H1 will most likely end undecided too.
+  What the runs do give is the first baseline, a check of the whole chain,
+  and a first, rough `tau`.
 - **Secondary metrics**, reported and not used for the decision: policy
   and value loss, policy top-1 accuracy and value error on validation;
   the gap between the training subset and validation; the probability
@@ -200,6 +224,9 @@ Written before any data exists.
    simpler recipe.
 4. Otherwise inconclusive: plain is the baseline, and no claim is made.
 
+"The baseline" is all three models of that arm. A later design is compared
+with each of them, not with one.
+
 **Verdict on H1** (at least 20 Elo), separate from the choice above:
 supported if `lo ≥ 20`, refuted if `hi < 20`, otherwise undecided.
 
@@ -210,20 +237,15 @@ how many seeds a later arm needs.
 
 ## 7. Cost
 
-- **Laptop time (proposed):** 16 runs and two sweeps of 3/8 run each, 16.75
-  run-lengths × 2.24 h ≈ **38 hours** of training at the measured 3,046
-  samples per second (A-003); four or five nights. The first estimate, 110
+- **Laptop time (proposed):** 6 runs and two sweeps of 3/8 run each, 6.75
+  run-lengths × 1.77 h ≈ **12 hours** of training at the measured 3,858
+  samples per second ([OPTIMIZATION.md](../../docs/OPTIMIZATION.md)); two nights. Scoring
+  100,000 positions every 500 steps is not in it: about 7% more. The first estimate, 110
   hours for 6 runs, rested on an assumed rate 8 times too low (A-002).
-  About 39,000 games of roughly 200 plies at 1.8 ms per move (A-007's run)
-  add about 4 hours on one core.
-- **What the rate leaves out:** it is a 75-second run without the legal-move
-  mask. A-037 checks it on the first full training.
-- **Speed still on the table (proposed, exploratory):** the run uses 29% of
-  the GPU's ceiling. Taking each batch of 1,024 as four parts of 256 and
-  adding their gradients gives the same gradient up to rounding; steps of
-  256 ran 28% faster ([COMPUTE.md](../../docs/COMPUTE.md) section 4), which
-  would make it about 30 hours. The gate decides, and all runs use the same
-  setting.
+  About 7,200 games of roughly 200 plies at 1.8 ms per move (A-007's run)
+  add about 45 minutes on one core.
+- **What the rate leaves out:** it is a run of about a minute, so hours of
+  heat are not in it. A-037 checks that on the first full training.
 - **Paid compute:** none planned. If the measured rate makes the total
   more than twice this estimate, the run stops and the owner chooses
   between fewer samples, fewer seeds and a paid runtime (an owner
@@ -241,9 +263,11 @@ Nothing here runs until every box is ticked. Most of it is not built.
       `model.py`, the training loop and the policy player adapter exist,
       each with tests, including that a
       position and its colour-swapped image give the same input (D-030).
-      *2026-12-29: built and tested but for the training loop*
-- [ ] the model overfits a tiny batch; the whole chain has run at toy
-      scale on the laptop (INV-9)
+      *2026-12-30: built and tested but for the loop around the training
+      step: checkpoints, validation, curves*
+- [ ] the model overfits a tiny batch (done 2026-12-30,
+      `tests/test_train.py`); the whole chain has run at toy scale on the
+      laptop (INV-9)
 - [x] the FLOP counter agrees with a hand calculation on a tiny model
       (INV-5), and its count replaces the estimates above
       (`tests/test_compute.py`, 2026-12-29)

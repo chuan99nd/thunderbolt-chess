@@ -52,7 +52,8 @@ Read this table before recording any decision. One row per entry; the
 | D-039 | INV-14 added: a failing test is explained to the owner and asked about, never edited to pass | invariant | accepted |
 | D-040 | `docs/HYPOTHESES.md` indexes every hypothesis and assumption by link; it is never their source | project | accepted; narrowed by D-041 |
 | D-041 | Every hypothesis names the assumptions it is argued from; each assumption has a check and a criterion fixed beforehand; no verdict on a hypothesis before they hold (narrows D-040) | project | accepted |
-| D-042 | Optimising the rules engine is paused until a search exists (narrows D-021); EXP-001 is costed at the measured rate and proposes 8 seeds per arm | project | accepted |
+| D-042 | Optimising the rules engine is paused until a search exists (narrows D-021); EXP-001 is costed at the measured rate and proposes 8 seeds per arm | project | accepted; narrowed by D-043 |
+| D-043 | EXP-001 runs 3 seeds per arm (narrows D-042); a speed-up must leave the result unchanged and earn 3% on the whole job, by the procedure of `docs/OPTIMIZATION.md` | project | accepted |
 
 Status values: `accepted`, `provisional` (in force; revisit at the stated
 point), `superseded by D-nnn`. Either of the first two may be followed by
@@ -1316,3 +1317,36 @@ Append-only below this line. Keep entries short.
   D-029 asked for three seeds "budget allowing": more is within it. INV-3:
   no run of EXP-001 exists, so its draft may change. INV-4: both arms get
   the same tuning. Q-008 and Q-013 stay open. No conflict.
+
+## D-043 — Three seeds first; a speed-up changes the time and nothing else
+
+- **Date:** 2026-12-30 · **By:** owner (three seeds, told twice what they
+  can and cannot show; optimise the GPU first, with a metric and without
+  touching the requirements); the procedure and its thresholds by agent.
+- **Decision:** Narrows D-042.
+  1. EXP-001 trains 3 seeds per arm, not 8. A single extension to 8, with a
+     stricter interval, is proposed in its plan and needs the owner's word.
+     Two recipes by three seeds are six models of one version, each
+     registered and rated by itself; they are never merged into one, and
+     none stands for its arm (owner). Named `<data>-s<seed>`
+     ([models/README.md](../models/README.md)).
+  2. [OPTIMIZATION.md](OPTIMIZATION.md) is how a speed-up is made and
+     judged, and the log of every one tried. What a training computes
+     (`train.Config`) is kept apart in the code from how
+     (`train.Execution`).
+  3. Training takes each batch of 1,024 in passes of 256.
+- **Why:** three seeds cost about 12 hours, not 30, and are enough for a
+  baseline and a test of the chain. Passes of 256 run 27% faster with the
+  same gradient (run `20261230T064220464628-benchmark-3ef6f68`).
+- **Rejected:** float16 or bfloat16 (another computation, under 10% faster
+  in an exploratory run); prefetching and the fused optimizer (under 1%);
+  attention by `baddbmm` (4% faster to train, 10–65% slower to play).
+- **Cost, stated plainly:** if mirroring is worth 20 Elo, three seeds show it
+  in 23–40% of cases, by simulation with an unmeasured `tau` of 10 or 5.
+  The most likely end of H1 is "undecided".
+- **Consistency:** D-029 asked for three seeds. INV-3: no run of EXP-001
+  exists, so its draft may change; predictions for the speed-ups were
+  committed (`fffed24`) before their registered runs, after one smoke run
+  of the script. INV-4: every arm uses the same execution. INV-10: rejected
+  settings are removed from the code. INV-12: predicted, measured, kept or
+  dropped. No conflict.

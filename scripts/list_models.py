@@ -18,7 +18,8 @@ def main() -> None:
             state = f"UNUSABLE: {error}"
         run = manifest["run"]
         print(
-            f"{manifest['id']}  model={manifest['model']}  step={manifest['step']}  "
+            f"{manifest['id']}  model={manifest['model']}  data={run['factors']['data_recipe']}  "
+            f"seeds={run['factors']['seeds']}  step={manifest['step']}  "
             f"commit={run['git']['commit'][:7]}  experiment={run['experiment']}  "
             f"exploratory={run['exploratory']}  {state}"
         )
