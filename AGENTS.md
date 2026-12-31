@@ -64,8 +64,8 @@ alone:
    same session: one short file per problem solved or expectation proved
    wrong; a scene in the collaboration story when the owner's input changed
    what you did or you corrected the owner. No entry when nothing happened.
-6. `uv run pytest`, `uv run pytest --changed -m slow` and `uv run ruff
-   check` pass, then commit.
+6. `uv run pytest`, `uv run pytest --changed -m slow`, `uv run ruff check`
+   pass, then commit. Dashboard alone: no `pytest`, look at the page (D-046).
 
 ## How to work here
 

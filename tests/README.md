@@ -1,7 +1,8 @@
 # tests/
 
 Tests are how this project knows its instruments tell the truth. `uv run
-pytest` must be green before every commit and before every paid run (INV-9).
+pytest` must be green before every commit, except one of the dashboard alone
+(D-046), and before every paid run (INV-9).
 
 ## Kinds of test
 
@@ -37,6 +38,7 @@ Long tests are run for what changed, not for everything (D-026).
 | When | Command | Runs |
 | --- | --- | --- |
 | while working | `uv run pytest --changed` | fast tests the uncommitted changes can reach |
+| before a commit of the dashboard alone | nothing: look at the page (D-046) | — |
 | before a commit | `uv run pytest` | every fast test |
 | before a commit | `uv run pytest --changed -m slow` | slow tests of the changed parts only |
 | several commits back | `uv run pytest --changed-since REF` | the same, for everything that differs from `REF` |

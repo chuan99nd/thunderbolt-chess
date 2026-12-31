@@ -24,7 +24,7 @@ Read this table before recording any decision. One row per entry; the
 | D-011 | `lessons/` records collaboration, surprises and lessons, under honesty rules; updated at hand-off | project | accepted; narrowed by D-013 |
 | D-012 | Training data is a factor: typed immutable lots, immutable recipes, lineage stored with the model, factor diff | project | accepted; narrowed by D-023 |
 | D-013 | Lessons are one short file each; collaboration is told as short scenes; surprises fold into lessons (narrows D-011) | project | accepted |
-| D-014 | Work directly on `main`; agents commit on their own when work is done and green | project | accepted; narrowed by D-044 |
+| D-014 | Work directly on `main`; agents commit on their own when work is done and green | project | accepted; narrowed by D-046 |
 | D-015 | The ML framework is PyTorch (answers Q-005; narrows D-003) | project | accepted |
 | D-016 | INV-2 reworded: evidence of the kind that fits the claim | invariant | accepted |
 | D-017 | Corrections from the independent review: gate threshold, one paid-run checklist, state each fact once (narrows D-001) | project | accepted |
@@ -36,7 +36,7 @@ Read this table before recording any decision. One row per entry; the
 | D-023 | Lots are stored as compact binary arrays in two schemas, games and packed positions; decoding is done in the C core (narrows D-012) | project | accepted |
 | D-024 | Registered models live in an immutable store outside git, shared by every checkout; their manifests are in git | project | accepted; narrowed by D-037 |
 | D-025 | The arena meets every player through one interface, owns the game, and stores every game with its cost | project | provisional |
-| D-026 | Tests are selected by what a change can reach; the fast suite still runs whole before a commit | project | accepted; narrowed by D-044 |
+| D-026 | Tests are selected by what a change can reach; the fast suite still runs whole before a commit | project | accepted; narrowed by D-046 |
 | D-027 | Rating of a two-player match: pair-level Elo with a delta-method and a bootstrap interval; a one-sided match has no Elo interval | project | accepted |
 | D-028 | Augmentation is applied at load time and declared in manifests; lots hold original data only | project | accepted; narrowed by D-029 |
 | D-029 | A recipe gives each augmentation a share; the baseline is trained as a pair, plain and augmented, reading the same positions | project | accepted; narrowed by D-030 |
@@ -55,8 +55,8 @@ Read this table before recording any decision. One row per entry; the
 | D-042 | Optimising the rules engine is paused until a search exists (narrows D-021); EXP-001 is costed at the measured rate and proposes 8 seeds per arm | project | accepted; narrowed by D-043 |
 | D-043 | EXP-001 runs 3 seeds per arm (narrows D-042); a speed-up must leave the result unchanged and earn 3% on the whole job, by the procedure of `docs/OPTIMIZATION.md` | project | accepted |
 | D-044 | Training on the Mac may use our own Metal kernels for attention, kept only if they earn 3% on the whole step; PyTorch's stays the default and the reference | project | accepted |
-| D-044 | A change to the dashboard alone is committed without running the tests; speed of building comes first (narrows D-014, D-026) | project | accepted |
 | D-045 | The dashboard shows CPU and GPU use live, from `iostat` and `ioreg`, and stores nothing (narrows D-010) | project | accepted; narrowed by D-047 |
+| D-046 | A change to the dashboard alone is committed without running the tests; speed of building comes first (narrows D-014, D-026) | project | accepted |
 | D-047 | The dashboard samples CPU, each core, GPU and memory all the time it runs and holds six hours in memory, nothing on disk; `psutil` is added (narrows D-045) | project | accepted |
 
 Status values: `accepted`, `provisional` (in force; revisit at the stated
@@ -1355,7 +1355,7 @@ Append-only below this line. Keep entries short.
   settings are removed from the code. INV-12: predicted, measured, kept or
   dropped. No conflict.
 
-## D-044 — Dashboard changes skip the tests
+## D-046 — Dashboard changes skip the tests
 
 - **Date:** 2026-12-30 · **By:** owner; the boundary and the look at the
   page by agent.
