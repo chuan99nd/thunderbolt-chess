@@ -1,0 +1,60 @@
+name: board-transformer
+version: 1.1.0
+base: board-transformer/1.0.0
+summary: >-
+  The control with a learned attention bias: in every layer, one number per
+  head and ordered pair of board points, added to the attention logits.
+changes: >-
+  Each of the 6 attention layers gains a parameter of shape 4 x 90 x 90
+  (head, query point, key point), initialized to zero and added to the
+  attention logits before the softmax. Nothing is shared between layers.
+  Everything else is the base's, the position embedding included.
+expected: >-
+  Predicted on 2026-12-30, before any result (EXP-002 plan, section 5;
+  H-015), against the base trained on the same data with the same seed:
+  +20 Elo in policy play without search, anywhere in -5 to +50; validation
+  policy loss 0.03 nats lower at the end of training (exploratory). The
+  smallest effect that matters is 20 Elo. With three seeds the agent
+  expects a positive mean and an undecided verdict. Guardrails: FLOPs per
+  evaluation equal to the base's; the base's outputs at step 0 with the
+  same seed; above 0.95 against the uniform-random mover, and not below
+  0.90; no fouls.
+decisions: [D-030, D-031, D-032, D-034, D-035, D-036, D-037]
+interface: 1
+hyperparameters:
+  board_points: 90
+  piece_codes: 15  # empty, and 7 kinds of piece for each side
+  layers: 6
+  width: 128
+  heads: 4
+  feed_forward: 256
+  activation: gelu
+  norm: pre-ln, with a final layer norm
+  position: >-
+    learned embedding per board point, added once; and a learned attention
+    bias per layer, head and pair of points
+inputs: >-
+  One code per board point, from the side to move's view (D-030): 90
+  integers in 0..14. No past positions, no counters.
+outputs:
+  policy: >-
+    A 90 x 90 table of logits, from-point by to-point, in the side to
+    move's view; the softmax runs over the legal moves only.
+  value: three logits, win, draw and loss for the side to move
+budget:
+  estimated:  # by hand, 2026-12-30, before the code; EXP-002 plan, section 3
+    parameters: 1036387
+    flops_per_evaluation: 174413568
+  measured:  # scripts/measure_model.py, 2026-12-30; exact counts, matrix products only
+    parameters: 1036387
+    bytes_float32: 4145548
+    flops_per_evaluation: 174413568
+    blocks:  # the 6 layers added together
+      embedding: {parameters: 13440, flops: 0}
+      layers.attention_norm: {parameters: 1536, flops: 0}
+      layers.attention: {parameters: 590688, flops: 95662080}
+      layers.feed_forward_norm: {parameters: 1536, flops: 0}
+      layers.feed_forward: {parameters: 395520, flops: 70778880}
+      norm: {parameters: 256, flops: 0}
+      policy: {parameters: 33024, flops: 7971840}
+      value: {parameters: 387, flops: 768}
