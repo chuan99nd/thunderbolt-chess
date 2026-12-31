@@ -95,7 +95,7 @@ def _load() -> ctypes.CDLL:
         "tb_outcome": (ctypes.c_int, [pos]),
         "tb_pack": (ctypes.c_int, [pos, ctypes.c_char_p]),
         "tb_unpack": (ctypes.c_int, [pos, ctypes.c_char_p, ctypes.c_size_t]),
-        "tb_legal_batch": (ctypes.c_int64, [ptr, ptr, u64, ptr]),
+        "tb_legal_batch": (ctypes.c_int64, [ptr, ptr, u64, ptr, ctypes.c_int]),
         "tb_packed_index": (ctypes.c_int64, [ptr, u64, ptr, u64]),
         "tb_decode_packed": (ctypes.c_int64, [ptr, ptr, u64, ptr, u64, ptr, ptr, ptr]),
         "tb_decode_games": (
@@ -124,18 +124,28 @@ _PACKED_MAX = 29
 core = _lib
 
 
-def legal_moves(boards: np.ndarray, turn: np.ndarray) -> np.ndarray:
+def legal_moves(
+    boards: np.ndarray, turn: np.ndarray, *, allow_waiting_check: bool = False
+) -> np.ndarray:
     """The legal moves of ``n`` boards at once: ``n`` by 128, unused places 65535.
 
     ``boards`` is ``n`` by 90 piece codes and ``turn`` the side to move. The
     counterpart of :meth:`Position.legal_moves` for whole batches.
+
+    A board on which the side not to move stands in check is refused, since
+    no game reaches it. ``allow_waiting_check`` accepts it, to ask what a side
+    could do if it were its turn. Its moves then include the capture of the
+    other side's king, except by a piece pinned to its own. Every other
+    check on the board stays.
     """
     boards = np.ascontiguousarray(boards, np.uint8)
     turn = np.ascontiguousarray(turn, np.uint8)
     if boards.shape != (len(turn), 90) or turn.ndim != 1:
         raise ValueError(f"not a batch of boards: {boards.shape} with {turn.shape}")
     moves = np.empty((len(turn), _MAX_MOVES), np.uint16)
-    code = core.tb_legal_batch(boards.ctypes.data, turn.ctypes.data, len(turn), moves.ctypes.data)
+    code = core.tb_legal_batch(
+        boards.ctypes.data, turn.ctypes.data, len(turn), moves.ctypes.data, allow_waiting_check
+    )
     if code:
         raise ValueError(f"board {-code - 1} is not a position")
     return moves

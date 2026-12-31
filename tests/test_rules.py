@@ -11,6 +11,7 @@ import random
 import subprocess
 import sys
 
+import numpy as np
 import pyffish
 import pytest
 
@@ -338,3 +339,132 @@ def test_unpacking_refuses_what_is_not_a_position():
     for bad in (good[:12], good[:-1], bytes(13), good[:13] + bytes(16)):
         with pytest.raises(ValueError):
             rules.Position.unpack(bad)
+
+
+def board_of(fen: str) -> tuple[np.ndarray, np.ndarray]:
+    """A FEN as a batch of one, read here because ``Position`` refuses some of these boards."""
+    placement, side = fen.split()[:2]
+    squares: list[int] = []
+    for rank in reversed(placement.split("/")):
+        for char in rank:
+            if char.isdigit():
+                squares += [0] * int(char)
+            else:
+                squares.append("KABNRCP".index(char.upper()) + 1 + 8 * char.islower())
+    return np.array([squares], np.uint8), np.array([side == "b"], np.uint8)
+
+
+def batch_moves(fen: str, **options: bool) -> list[str]:
+    row = rules.legal_moves(*board_of(fen), **options)[0]
+    return sorted(move_to_text(move) for move in row[row != 65535])
+
+
+# Black to move on a board where Red's general on f1 stands in check: what is left when the
+# turn of a position with the mover in check is changed. The moves are written out by hand:
+# "i1": "f1 g1" means i1f1 and i1g1. Black's general on d9 always has d8 and e9.
+WAITING_SIDE_IN_CHECK = {
+    "rook": (
+        "3k5/9/9/9/9/9/9/9/5K2r/9 b - - 0 1",
+        {"i1": "f1 g1 h1 i0 i2 i3 i4 i5 i6 i7 i8 i9", "d9": "d8 e9"},
+        ["i1f1"],
+    ),
+    "horse": (
+        "3k5/9/9/9/9/9/6n2/9/5K3/9 b - - 0 1",
+        {"g3": "f1 h1 e2 e4 i2 i4 f5 h5", "d9": "d8 e9"},
+        ["g3f1"],
+    ),
+    "cannon over a screen": (  # the screen is Red's soldier on f2, which it cannot take
+        "3k5/9/9/9/5c3/9/9/5P3/5K3/9 b - - 0 1",
+        {"f5": "f1 f3 f4 f6 f7 f8 f9 a5 b5 c5 d5 e5 g5 h5 i5", "d9": "d8 e9"},
+        ["f5f1"],
+    ),
+    "rook and horse together": (
+        "3k5/9/9/9/9/9/6n2/9/5K2r/9 b - - 0 1",
+        {
+            "i1": "f1 g1 h1 i0 i2 i3 i4 i5 i6 i7 i8 i9",
+            "g3": "f1 h1 e2 e4 i2 i4 f5 h5",
+            "d9": "d8 e9",
+        },
+        ["g3f1", "i1f1"],
+    ),
+    "pinned rook": (  # d2 checks f2, but leaving the file uncovers d9 to the rook on d0
+        "3k5/9/9/9/9/9/9/3r1K3/9/3R5 b - - 0 1",
+        {"d2": "d0 d1 d3 d4 d5 d6 d7 d8", "d9": "d8 e9"},
+        [],
+    ),
+}
+
+
+@pytest.mark.parametrize("name", WAITING_SIDE_IN_CHECK)
+def test_a_waiting_side_in_check_is_accepted_only_on_request(name: str) -> None:
+    fen, by_origin, captures = WAITING_SIDE_IN_CHECK[name]
+    assert Position(fen.replace(" b ", " w ")).in_check()  # a real position before the change
+    with pytest.raises(ValueError, match="board 0 is not a position"):
+        batch_moves(fen)
+    by_hand = sorted(origin + to for origin, line in by_origin.items() for to in line.split())
+    found = batch_moves(fen, allow_waiting_check=True)
+    assert found == by_hand
+    general = "f2" if name == "pinned rook" else "f1"
+    assert [move for move in found if move.endswith(general)] == captures
+    reference = pyffish.legal_moves(VARIANT, fen, [])
+    assert sorted(to_reference(move_from_text(move)) for move in found) == sorted(reference)
+
+
+def test_generals_that_face_each_other_are_a_waiting_side_in_check() -> None:
+    # Each general checks the other, so the strict call refuses this board whoever moves:
+    # no position leads to it by changing the turn. The option accepts it and gives the
+    # steps off the file; a general never takes the other, in the reference neither.
+    for side, by_hand in (("w", ["e0d0", "e0f0"]), ("b", ["e9d9", "e9f9"])):
+        fen = f"4k4/9/9/9/9/9/9/9/9/4K4 {side} - - 0 1"
+        with pytest.raises(ValueError, match="not a position"):
+            batch_moves(fen)
+        assert batch_moves(fen, allow_waiting_check=True) == by_hand
+        reference = pyffish.legal_moves(VARIANT, fen, [])
+        assert sorted(to_reference(move_from_text(move)) for move in by_hand) == sorted(reference)
+
+
+def test_the_option_changes_nothing_on_boards_the_strict_call_accepts() -> None:
+    boards, turns, expected, refused = [], [], [], 0
+    for seed in range(4):
+        position, played = random_game(seed, max_plies=100)
+        for _ in played:
+            position.pop()
+            fen = position.fen()
+            changed = fen.replace(" w ", " b ") if " w " in fen else fen.replace(" b ", " w ")
+            # the turn changed as well, wherever the side to move is not in check
+            for text in (fen, changed):
+                if text == changed and position.in_check():
+                    with pytest.raises(ValueError, match="not a position"):
+                        batch_moves(text)
+                    refused += 1
+                    continue
+                board, turn = board_of(text)
+                boards.append(board[0])
+                turns.append(turn[0])
+                expected.append(sorted(pyffish.legal_moves(VARIANT, text, [])))
+    assert refused  # the games do hold checks
+    strict = rules.legal_moves(np.array(boards), np.array(turns))
+    assert [sorted(to_reference(m) for m in row[row != 65535]) for row in strict] == expected
+    allowed = rules.legal_moves(np.array(boards), np.array(turns), allow_waiting_check=True)
+    assert np.array_equal(strict, allowed)
+
+
+def test_the_option_accepts_no_other_fault() -> None:
+    fen = WAITING_SIDE_IN_CHECK["rook"][0]
+    board, turn = board_of(fen)
+    no_general, two_generals = board.copy(), board.copy()
+    no_general[board == 1] = 0
+    two_generals[0, 3] = 1
+    faults = [
+        (no_general, turn),
+        (two_generals, turn),
+        (np.zeros_like(board), turn),
+        (board, np.array([2], np.uint8)),
+    ]
+    for bad, side in faults:
+        with pytest.raises(ValueError, match="board 1 is not a position"):
+            rules.legal_moves(
+                np.concatenate([board, bad]),
+                np.concatenate([turn, side]),
+                allow_waiting_check=True,
+            )

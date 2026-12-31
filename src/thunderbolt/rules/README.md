@@ -25,6 +25,13 @@ rule).
 - `rules.core` is the loaded library, for callers that pass whole arrays
   (the `data` module). Its bulk functions take addresses and trust them,
   keep no state between calls, and so may run on several threads.
+- `legal_moves(boards, turn)` refuses a board whose side not to move stands
+  in check. `allow_waiting_check=True` accepts it, and only that: it is for
+  asking what the other side could do on the same board. The moves are
+  ordinary legal moves; the capture of the king is among them unless the
+  checking piece is pinned to its own king.
+  In the debug build each capture of a king it tries counts as a self-check
+  failure, because a king is then missing; the moves are not affected.
 - A packed position (`Position.pack`) is specified in
   [data/README.md](../../../data/README.md); it drops the move number.
 

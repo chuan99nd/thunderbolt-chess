@@ -384,6 +384,8 @@ static uint64_t perft(Pos *p, int depth) {
 
 static const char PIECE_CHARS[] = " KABNRCP";
 
+enum { WAITING_SIDE_IN_CHECK = -6 };
+
 /* Completes a root whose board, kings and turn are set. Returns 0, -5 or -6. */
 static int finish_root(Pos *p, long clock, long fullmove) {
     if (clock < 0 || clock > 60000 || fullmove < 1) return -5;
@@ -395,7 +397,7 @@ static int finish_root(Pos *p, long clock, long fullmove) {
     p->st[0].key = key;
     p->st[0].rule = (uint16_t)clock;
     /* the side that just moved may not have left its king attacked */
-    if (in_check(p, p->turn ^ 1)) return -6;
+    if (in_check(p, p->turn ^ 1)) return WAITING_SIDE_IN_CHECK;
     p->st[0].check = (uint8_t)in_check(p, p->turn);
     return 0;
 }
@@ -668,8 +670,14 @@ int tb_unpack(Pos *p, const uint8_t *in, size_t avail) {
  * The legal moves of n boards, each 90 piece codes and a side to move: row i
  * of `moves` holds TB_MAX_MOVES entries, those left over are 65535. Returns 0,
  * or -(i + 1) when board i is not a position. Keeps no state between calls.
+ *
+ * With `allow_waiting_check` a board on which the side not to move stands in
+ * check is accepted: a position with its turn changed. Its moves are generated
+ * as on any other board: they include the capture of that side's king, unless
+ * it would leave the capturer's own king attacked (a pinned checker).
  */
-int64_t tb_legal_batch(const uint8_t *boards, const uint8_t *turn, uint64_t n, uint16_t *moves) {
+int64_t tb_legal_batch(const uint8_t *boards, const uint8_t *turn, uint64_t n, uint16_t *moves,
+                       int allow_waiting_check) {
     Pos *p = calloc(1, sizeof(Pos));
     if (!p) return -(int64_t)(n + 1);
     int64_t failed = 0;
@@ -681,7 +689,12 @@ int64_t tb_legal_batch(const uint8_t *boards, const uint8_t *turn, uint64_t n, u
             if (TYPE(pc) == KING) p->king[COLOR(pc)] = (uint8_t)sq, kings[COLOR(pc)]++;
         }
         p->turn = turn[i];
-        if (turn[i] > 1 || kings[RED] != 1 || kings[BLACK] != 1 || finish_root(p, 0, 1))
+        int bad = turn[i] > 1 || kings[RED] != 1 || kings[BLACK] != 1;
+        if (!bad) {
+            int code = finish_root(p, 0, 1);
+            bad = code && !(allow_waiting_check && code == WAITING_SIDE_IN_CHECK);
+        }
+        if (bad)
             failed = -(int64_t)(i + 1);
         else
             count = tb_legal_moves(p, moves);
