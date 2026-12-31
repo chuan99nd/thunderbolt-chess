@@ -1,0 +1,64 @@
+name: board-transformer
+version: 1.2.0
+base: board-transformer/1.1.0
+summary: >-
+  The board transformer with attention biases that depend on the position:
+  a learned table plus a bias generated from the board, with a narrower
+  feed-forward to pay for it.
+changes: >-
+  In each attention layer a generator turns the board into a bias for every
+  head and pair of points, added to the base's table before the softmax. Its
+  last projection, 32 to 8,100, is one set of weights for all six layers and
+  starts at zero. The feed-forward width is 206 in place of 256, so that the
+  FLOPs stay those of the base (INV-4).
+expected: >-
+  Predicted on 2026-12-30, before any code or result (EXP-002 plan, section
+  5), and read against 1.1.0, not against the control: +10 Elo, anywhere in
+  -20 to +40, where 20 is the smallest effect that matters (H-017); with
+  three seeds the agent expects no decision. Validation policy loss 0.04
+  nats below the control's at the end (exploratory). Validation minus
+  training-subset policy loss under 0.08 nats, and more than the control's.
+  Above 0.95 against the uniform-random mover.
+decisions: [D-030, D-031, D-032, D-034, D-035, D-036, D-037]
+interface: 1
+hyperparameters:
+  board_points: 90
+  piece_codes: 15  # empty, and 7 kinds of piece for each side
+  layers: 6
+  width: 128
+  heads: 4
+  feed_forward: 206  # the base has 256; the difference pays for the generator
+  generator_compressed: 8  # numbers kept per token
+  generator_mixed: 32  # width of the board's summary
+  generator_head_vector: 32  # numbers per head that mix the templates
+  activation: gelu
+  norm: pre-ln, with a final layer norm
+  position: >-
+    learned embedding per board point, added once; in each layer a learned
+    bias per head and pair of points, plus one generated from the position
+inputs: >-
+  One code per board point, from the side to move's view (D-030): 90
+  integers in 0..14. No past positions, no counters.
+outputs:
+  policy: >-
+    A 90 x 90 table of logits, from-point by to-point, in the side to
+    move's view; the softmax runs over the legal moves only.
+  value: three logits, win, draw and loss for the side to move
+budget:
+  estimated:  # counted by hand before the code, 2026-12-30; EXP-002 plan, section 3
+    parameters: 1398475
+    flops_per_evaluation: 174462720
+  measured:  # scripts/measure_model.py, 2026-12-30; exact counts, matrix products only
+    parameters: 1398475
+    bytes_float32: 5593900
+    flops_per_evaluation: 174462720
+    blocks:  # the 6 layers added together
+      embedding: {parameters: 13440, flops: 0}
+      layers.attention_norm: {parameters: 1536, flops: 0}
+      layers.attention: {parameters: 762576, flops: 109535232}  # with tables and generators
+      layers.feed_forward_norm: {parameters: 1536, flops: 0}
+      layers.feed_forward: {parameters: 318420, flops: 56954880}
+      norm: {parameters: 256, flops: 0}
+      policy: {parameters: 33024, flops: 7971840}
+      value: {parameters: 387, flops: 768}
+      templates: {parameters: 267300, flops: 0}  # shared; its FLOPs are in layers.attention
