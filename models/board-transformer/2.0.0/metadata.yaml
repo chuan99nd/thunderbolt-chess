@@ -1,0 +1,62 @@
+name: board-transformer
+version: 2.0.0
+base: board-transformer/1.0.0
+summary: >-
+  The control with 14 input planes worked out by the rules: for each kind of
+  piece of each side, the points it can move to.
+changes: >-
+  The input gains 14 planes of 0 and 1 per board point, made from the legal
+  moves of both sides. The token embedding gains one linear layer from the 14
+  planes to width 128, without a bias, initialized to zero. Everything else is
+  the base's.
+expected: >-
+  Predicted on 2026-12-30, before any result (EXP-002 plan, section 5;
+  H-014), against the base trained on the same data with the same seed:
+  +25 Elo in policy play without search, anywhere in 0 to +60; validation
+  policy loss 0.04 nats lower at the end of training (exploratory). The
+  smallest effect that matters is 20 Elo. With three seeds the agent
+  expects a positive mean and an undecided verdict. Guardrails: the base's
+  outputs at step 0 with the same seed; encode under 0.05 ms of CPU per
+  move (A-039); above 0.95 against the uniform-random mover, and not below
+  0.90; no fouls.
+decisions: [D-030, D-031, D-032, D-034, D-035, D-036, D-037]
+interface: 1
+hyperparameters:
+  board_points: 90
+  piece_codes: 15  # empty, and 7 kinds of piece for each side
+  input_planes: 14  # 7 kinds of piece for each side
+  layers: 6
+  width: 128
+  heads: 4
+  feed_forward: 256
+  activation: gelu
+  norm: pre-ln, with a final layer norm
+  position: learned embedding per board point, added once
+inputs: >-
+  90 board points by 15 channels, uint8, from the side to move's view
+  (D-030). Channel 0 is the base's piece code, 0..14. Channel c, 1..14, is 1
+  where a piece of code c can go by a legal move, else 0; for the opponent
+  (8..14), by a move it would have if it were its turn on the same board. No
+  past positions, no counters.
+outputs:
+  policy: >-
+    A 90 x 90 table of logits, from-point by to-point, in the side to
+    move's view; the softmax runs over the legal moves only.
+  value: three logits, win, draw and loss for the side to move
+budget:
+  estimated:  # by hand, 2026-12-30, before the code; EXP-002 plan, section 3
+    parameters: 843779
+    flops_per_evaluation: 174736128
+  measured:  # scripts/measure_model.py, 2026-12-30; exact counts, matrix products only
+    parameters: 843779
+    bytes_float32: 3375116
+    flops_per_evaluation: 174736128
+    blocks:  # the 6 layers added together
+      embedding: {parameters: 15232, flops: 322560}
+      layers.attention_norm: {parameters: 1536, flops: 0}
+      layers.attention: {parameters: 396288, flops: 95662080}
+      layers.feed_forward_norm: {parameters: 1536, flops: 0}
+      layers.feed_forward: {parameters: 395520, flops: 70778880}
+      norm: {parameters: 256, flops: 0}
+      policy: {parameters: 33024, flops: 7971840}
+      value: {parameters: 387, flops: 768}
