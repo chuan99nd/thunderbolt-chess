@@ -100,7 +100,14 @@ plan of EXP-001:
 
 ## Versions that depart from it
 
-None yet. Planned as later MINOR versions, one change each
+The four arms of EXP-002, one change each
+([plan](../../../experiments/EXP-002-input-and-attention-arms/plan.md)):
+`1.1.0` a learned attention bias per pair of points (H-015), `1.2.0` on
+top of it a bias generated from the position (H-017), `1.3.0` an output
+for the opponent's reply used only in training (H-016), and `2.0.0`
+input planes of legal moves (H-014).
+
+Still planned as later MINOR versions, one change each
 ([MODEL_DESIGN.md](../../../docs/MODEL_DESIGN.md) section 3): a relative
 position bias, post-LN with DeepNorm, Mish, other feed-forward ratios
 and head counts, past positions as input (a MAJOR change).

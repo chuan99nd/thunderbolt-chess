@@ -34,6 +34,7 @@ exit gate (the owner's review of vision and invariants) is still open
    Not started, its queue stopped too: the cheap look of Q-016, twelve short sweeps, about 45 minutes; `runs/queue-h018.sh`, log `runs/queue-h018.log`. It runs only once all six are done.
    Then publish the records and register `final.pt` of each. Matches wait for items 2 and 4.
 4. The frozen opening suite; the round-robin fit; a measured `sigma_game`.
+4a. EXP-002, four arms on the control ([plan](../experiments/EXP-002-input-and-attention-arms/plan.md), H-014 to H-017): **built, not trained.** Versions `1.1.0`, `1.2.0`, `1.3.0`, `2.0.0` give the plan's parameters and FLOPs to the digit and equal their base at step 0. Waiting for the owner: the two *owner* boxes of the plan's section 8; the failing slow test `test_it_can_fit_256_positions_and_their_replies` (the test draws new replies on each pass; INV-14); whether attention tables should be decayed (they are not, the shared templates are). Until that test is settled the reply arm is **not committed**: `models/board-transformer/1.3.0/`, its test, and the changes to `train.py`, `data/recipes.py`, `compute.py`, `scripts/train.py`, `tests/test_train.py`, `tests/test_recipes.py` are in the working tree of `main`. Then: repeatable overfit checks for 1.2.0 and 2.0.0, 200-step runs, tuning. Trains only after EXP-001's six.
 5. Rules engine speed: paused until a search exists (D-042).
 6. `monitor` steps M2–M8 ([MONITORING_PLAN.md](MONITORING_PLAN.md)); M7 is built in part.
 
@@ -57,6 +58,7 @@ repeated here.
 
 | Date | What | Evidence |
 | --- | --- | --- |
+| 2026-12-30 | EXP-002 planned and its four model versions built to the plan's counts; the training loop can add a loss on the opponent's reply and computes the same as before without it; `rules.legal_moves` can take a board with the turn changed (`allow_waiting_check`). Nothing trained | [plan](../experiments/EXP-002-input-and-attention-arms/plan.md) sections 3 and 8; `tests/test_board_transformer_*.py` |
 | 2026-12-30 | Four hypotheses on attention heads and activations, none expected to gain much; cheap checks come first (H-019 to H-022, A-046 to A-052, Q-017). No plan yet | [MODEL_DESIGN.md](MODEL_DESIGN.md) section 3 |
 | 2026-12-30 | Four hypotheses from a read of the literature, each an arm on the control at little or no cost per move: rule-derived inputs, a table of attention biases, a reply output, a bias generated from the position (H-014 to H-017; A-039 to A-043). No plan yet | [MODEL_DESIGN.md](MODEL_DESIGN.md) section 3 |
 | 2026-12-30 | Training step 55% faster than the plain one with the same gradient: about 4,750 samples/s, 45% of the GPU's ceiling (D-043, D-044, [OPTIMIZATION.md](OPTIMIZATION.md)) | run `20261230T075248451276-benchmark-6892935` |

@@ -32,6 +32,7 @@ outside the project can read it.
 | [L-019](L-019-a-rested-gpu-is-slow.md) | Timed alone, a part looked twice as slow as it is | measured, exploratory |
 | [L-020](L-020-built-was-not-what-was-measured.md) | What was built was not what had been measured | measured |
 | [L-021](L-021-tested-where-it-was-easy.md) | The kernel was tested where it was easy | measured |
+| [L-022](L-022-a-check-at-step-zero-cannot-see-what-starts-at-zero.md) | A check made at step 0 cannot see a part that starts at zero | caught before any run |
 
 ## Writing a lesson
 

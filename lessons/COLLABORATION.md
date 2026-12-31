@@ -307,3 +307,19 @@ taking ten times as long. Kernels of our own made the network's passes
 *Alone? No — the agent had closed the subject. Proven? No: exploratory, the
 whole step not yet timed. Cost: about 100 lines of Metal to
 maintain if the owner takes them. → L-017, OPTIMIZATION.md section 6*
+
+## C-025 — "Make sure it is what the experiment defines before a real run"
+
+The owner asked for a plan and for other agents to build it, with the
+architecture and the numbers checked first. The agent therefore wrote each
+version's parameters and FLOPs into the plan by hand before any code
+existed, and told the builders to stop where the plan could not be met. One
+stopped twice: the rules refuse a board with the turn changed when the mover
+is in check, and a sentence of the plan about the general's point was false
+in 9 of 3,253 checks. The owner chose the fix for the first; the second was
+the agent's own error. All four versions came back with the plan's counts.
+
+*Alone? Partly — the agent would have planned, but not fixed the counts
+before the code. Proven? Only that the builds match the plan; no arm is
+trained. Cost: two rounds of questions and one corrected plan. → EXP-002
+plan sections 3 and 8, L-022*

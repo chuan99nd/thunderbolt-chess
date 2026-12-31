@@ -321,7 +321,8 @@ Written before any data exists.
   with scoring. Three to four nights. The matches add about 2 hours on one
   core.
 - **Order:** after the six trainings of EXP-001 and the look queued for
-  Q-016, which hold the laptop's GPU and the training lock now.
+  Q-016. (They were stopped by the owner on 2026-12-30 at 18:15, one of
+  six at step 11,000; the order stands.)
 - **Paid compute:** none. If measured rates make the total more than twice
   this estimate, the run stops and the owner chooses.
 - **Deadline:** 14 days from the first training step to the last match.
@@ -336,16 +337,30 @@ Nothing is trained until every box is ticked.
       EXP-001
 - [ ] *owner:* trainings run before Elo can be measured and are read as
       exploratory until then (section 4; settles this part of Q-013)
-- [ ] each version exists with `model.py`, `metadata.yaml`, `README.md`
+- [x] each version exists with `model.py`, `metadata.yaml`, `README.md`
       and its own test against the specification of section 3, written
-      from this plan and not from the code
-- [ ] the counter gives exactly the parameters and FLOPs of section 3
-- [ ] each version equals its base at step 0 with the same seed
-- [ ] the training loop with `reply_weight` 0 computes what it computed
+      from this plan and not from the code (2026-12-30; the tests were
+      read against this plan by the agent that wrote it)
+- [x] the counter gives exactly the parameters and FLOPs of section 3
+      (2026-12-30, `compute.version_card` on each version, and with
+      `auxiliary=True` on 1.3.0: the five rows of the table, to the digit)
+- [x] each version equals its base at step 0 with the same seed
+      (2026-12-30, seeds 1 to 3, in each version's test; 1.2.0 with its
+      base's feed-forward width, as section 5 says)
+- [x] the training loop with `reply_weight` 0 computes what it computed
       before: the control's first steps on the CPU give the same losses and
-      the same weights as at commit `af393f7`
+      the same weights as at commit `af393f7` (2026-12-30: three steps,
+      batch 64, REC-001 seed 1; the same ten digits of each loss and the
+      same hash of the weights, `416fe5c5dd18`)
 - [ ] every version overfits 256 positions (INV-9), and a 200-step run of
-      each arm goes through training, scoring and a save on the laptop
+      each arm goes through training, scoring and a save on the laptop.
+      *Part done, 2026-12-30:* 1.1.0 by a slow test. 1.2.0 and 2.0.0 by one
+      run each outside the tests (under 0.05 nats after 600 steps; 617 s
+      and 431 s on a loaded CPU, too long for a test as written). 1.3.0:
+      its slow test fails by a fault of the test, which draws new replies
+      each time the batch comes round; with the replies held fixed, outside
+      the tests, policy 0.0001 and reply 0.0006 nats at step 600. The test
+      waits for the owner's word (INV-14). No 200-step run yet
 - [ ] `config.yaml` holds the hashes of the recipe and of each version's
       code, and the tuned rates
 - [ ] the six trainings of EXP-001 are completed and the question of Q-016
