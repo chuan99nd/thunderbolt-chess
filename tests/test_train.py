@@ -1,17 +1,22 @@
 """The training step against its definition, and every execution setting against the plain one."""
 
+import hashlib
+import importlib.util
+import json
 import math
 from dataclasses import replace
 
 import numpy as np
 import pytest
 import torch
+import yaml
 from torch.nn import functional as F
 
 from thunderbolt import models, monitor, rules, train
 from thunderbolt.rules import Outcome, Position
 
 CONTROL = "board-transformer/1.0.0"
+REPLY = "board-transformer/1.3.0"
 CONFIG = train.Config(steps=100, batch_size=16, learning_rate=1e-3, warmup=10)
 
 
@@ -278,3 +283,237 @@ def test_the_control_can_fit_256_positions(version, tiled) -> None:
     for _ in range(config.steps):
         metrics = training.step()
     assert metrics["train/policy_loss"].item() < 0.05
+
+
+# The loss on the opponent's reply (EXP-002, H-016)
+
+
+@pytest.fixture(scope="module")
+def reply_version() -> models.Version:
+    return models.load(REPLY)
+
+
+def with_replies(source, seed: int = 0):
+    """The batches of ``source``, each move answered by a random legal one where there is one."""
+    rng = np.random.default_rng(seed)
+    for batch in source:
+        rows, boards = np.arange(len(batch["move"])), batch["board"].copy()
+        origin, target = np.divmod(batch["move"].astype(int), 90)
+        boards[rows, target] = boards[rows, origin]
+        boards[rows, origin] = 0
+        legal = rules.legal_moves(boards, batch["turn"] ^ 1)
+        replies = [rng.choice(row[row != 65535]) if row[0] != 65535 else 65535 for row in legal]
+        yield batch | {"reply_move": np.array(replies, np.uint16)}
+
+
+def replies_with_one_missing(size: int) -> dict[str, np.ndarray]:
+    raw = next(with_replies(batches(size)))
+    raw["reply_move"][1] = 65535
+    assert set(raw["turn"]) == {0, 1} and (raw["reply_move"] != 65535).sum() == size - 1
+    return raw
+
+
+def test_the_reply_loss_is_the_softmax_over_the_whole_table_written_out(reply_version) -> None:
+    raw = replies_with_one_missing(6)
+    network, batch = reply_version.build(0).double(), train.prepare(reply_version, raw)
+    policy, value, reply = train.losses(network, batch, reply=True)
+    table = network(batch.tokens, auxiliary=True)[2]
+    by_hand = 0.0
+    for i, (move, turn) in enumerate(zip(raw["reply_move"], raw["turn"], strict=True)):
+        if move == 65535:
+            continue
+        origin, target = divmod(int(move), 90)
+        if turn:  # the view of the player to move now, not of the one who replies
+            origin, target = 89 - origin, 89 - target
+        total = math.log(sum(math.exp(score) for score in table[i].flatten().tolist()))
+        by_hand += total - table[i][origin][target].item()
+    assert reply.item() == pytest.approx(by_hand, rel=1e-9)
+    assert [policy.item(), value.item()] == [x.item() for x in train.losses(network, batch)]
+
+    # the step's loss: the reply counts 0.15, and the divisor is the batch, not the replies
+    ((policy + value + 0.15 * reply) / 6).backward()
+    expected = [p.grad.clone() for p in network.parameters()]
+    network.zero_grad()
+    means = train.accumulate(network, batch, train.Execution(micro_batch=4), reply_weight=0.15)
+    assert means[2].item() == pytest.approx(by_hand / 6, rel=1e-9)
+    for parameter, gradient in zip(network.parameters(), expected, strict=True):
+        assert torch.allclose(parameter.grad, gradient, rtol=1e-9, atol=1e-12)
+
+
+def test_reply_scores_leave_out_positions_without_a_reply(reply_version) -> None:
+    raw = replies_with_one_missing(6)
+    network, batch = reply_version.build(0).double(), train.prepare(reply_version, raw)
+    scores = train.score(network, [batch], "cpu", reply=True)
+    total = train.losses(network, batch, reply=True)[2].item()
+    assert scores["reply_loss"].mean() == pytest.approx(total / 5)  # five replies, not six
+    best = network(batch.tokens, auxiliary=True)[2].flatten(1).argmax(1)
+    kept = [i for i in range(6) if i != 1]
+    hits = [float(best[i] == batch.reply[i]) for i in kept]
+    assert scores["reply_top1"].compressed().tolist() == hits
+    games, mean, *_ = train.mean_by_game(scores["reply_loss"], np.array([0, 9, 0, 1, 1, 2]))
+    assert games == 3 and mean == pytest.approx(total / 5)
+    # the other measures are those of a scoring that does not ask for the reply
+    plain = train.score(network, [batch], "cpu")
+    assert set(scores) - set(plain) == {"reply_loss", "reply_top1"}
+    assert all((scores[name] == plain[name]).all() for name in plain)
+
+
+def test_a_training_on_replies_logs_and_lowers_their_loss(reply_version, tmp_path) -> None:
+    config = replace(CONFIG, steps=12, warmup=2, reply_weight=0.15)
+    source = with_replies(batches(16, repeat=True))
+    training = train.Training(reply_version, source, config, train.Execution(), seed=0)
+    raw = next(with_replies(batches(8, seed=5)))
+    held = {"validation": [train.prepare(reply_version, raw)]}
+    factors = dict.fromkeys(monitor.FACTORS)
+    with monitor.start_run(tmp_path, "train", config={}, factors=factors, exploratory=True) as run:
+        train.fit(training, run, held, report_every=1, score_every=6, snapshots=[])
+    logged = {}
+    for sample in monitor.read_run(run.directory).metrics:
+        logged.setdefault(sample["name"], []).append(sample["value"])
+    assert len(logged["train/reply_loss"]) == 12
+    assert logged["train/reply_loss"][-1] < logged["train/reply_loss"][0] - 1
+    assert len(logged["train/validation_reply_loss"]) == 3
+    assert len(logged["train/validation_reply_top1"]) == 3
+
+
+def test_a_training_on_replies_is_saved_and_restored(reply_version, tmp_path) -> None:
+    config = replace(CONFIG, reply_weight=0.15)
+
+    def start(config: train.Config) -> train.Training:
+        source = with_replies(batches(16))
+        return train.Training(reply_version, source, config, train.Execution(), seed=0)
+
+    whole = start(config)
+    for number in range(4):
+        if number == 2:
+            whole.save(tmp_path / "last.pt")
+        whole.step()
+    again = start(config)
+    again.restore(tmp_path / "last.pt")
+    for _ in range(2):
+        again.step()
+    expected = whole.network.state_dict()
+    assert all(torch.equal(v, expected[n]) for n, v in again.network.state_dict().items())
+    with pytest.raises(ValueError, match="not of this training"):
+        start(CONFIG).restore(tmp_path / "last.pt")
+
+
+def test_a_reply_loss_without_a_head_or_without_replies_is_refused(version, reply_version) -> None:
+    config = replace(CONFIG, reply_weight=0.15)
+    with pytest.raises(ValueError, match="1.0.0 has no reply head"):
+        train.Training(version, with_replies(batches(4)), config, train.Execution(), seed=0)
+    training = train.Training(reply_version, batches(4), config, train.Execution(), seed=0)
+    with pytest.raises(ValueError, match="no reply_move"):
+        training.step()
+
+
+def test_replies_in_the_batch_change_nothing_when_they_have_no_weight(version) -> None:
+    def weights(source) -> dict[str, torch.Tensor]:
+        training = train.Training(version, source, CONFIG, train.Execution(), seed=0)
+        for _ in range(3):
+            metrics = training.step()
+        assert list(metrics) == ["train/policy_loss", "train/value_loss", "train/gradient_norm"]
+        return training.network.state_dict()
+
+    plain, given = weights(batches(16)), weights(with_replies(batches(16)))
+    assert all(torch.equal(plain[name], given[name]) for name in plain)
+
+
+# scripts/train.py
+
+
+@pytest.fixture(scope="module")
+def script():
+    path = monitor.REPO / "scripts" / "train.py"
+    spec = importlib.util.spec_from_file_location("train_script", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def experiment(name: str) -> dict:
+    return yaml.safe_load((monitor.REPO / "experiments" / name / "config.yaml").read_text())
+
+
+def test_the_record_of_a_training_without_replies_is_what_it_was(script) -> None:
+    # written out from the run of EXP-001 that commit 8356aad started, seed 1 of `plain`
+    recorded = {
+        "steps": 24000, "batch_size": 1024, "learning_rate": 0.003, "warmup": 1000,
+        "weight_decay": 0.01, "betas": [0.9, 0.999], "clip": 1.0,
+    }  # fmt: skip
+    for arm in ("plain", "mirror"):
+        model, config, execution = script.resolve(experiment("EXP-001-baseline-pair"), arm)
+        assert model == CONTROL
+        assert json.dumps(config.record()) == json.dumps(recorded)
+        settings = json.dumps(config.record(), sort_keys=True).encode()
+        assert hashlib.sha256(settings).hexdigest()[:12] == "ef57ba1e1eae"
+        assert vars(execution) == {"device": "mps", "micro_batch": 256, "tiled_attention": True}
+    assert replace(config, reply_weight=0.15).record() == recorded | {"reply_weight": 0.15}
+
+
+def test_an_arm_overrides_the_experiment_it_belongs_to(script) -> None:
+    spec = experiment("EXP-002-input-and-attention-arms")
+    expected = {  # plan.md section 3: version, steps, reply weight, our kernels
+        "planes": ("board-transformer/2.0.0", 24000, 0.0, True),
+        "bias-table": ("board-transformer/1.1.0", 24000, 0.0, False),
+        "bias-generated": ("board-transformer/1.2.0", 24000, 0.0, False),
+        "reply": ("board-transformer/1.3.0", 23729, 0.15, True),
+    }
+    assert set(spec["arms"]) == set(expected)
+    before = json.dumps(spec)
+    for arm, (version, steps, weight, tiled) in expected.items():
+        model, config, execution = script.resolve(spec, arm, rate=0.003)
+        assert model == version
+        assert config == train.Config(
+            steps=steps, batch_size=1024, learning_rate=0.003, warmup=1000,
+            betas=[0.9, 0.999], reply_weight=weight,
+        )  # fmt: skip
+        assert execution == train.Execution("mps", micro_batch=256, tiled_attention=tiled)
+    assert json.dumps(spec) == before  # an arm's settings do not leak into the next
+    _, tuning, _ = script.resolve(spec, "reply", rate=0.01, steps=3000)
+    assert (tuning.steps, tuning.warmup, tuning.reply_weight) == (3000, 126, 0.15)
+    spec["arms"]["reply"]["learning_rate"] = None
+    with pytest.raises(SystemExit, match="no learning rate"):
+        script.resolve(spec, "reply")
+
+
+@pytest.mark.parametrize("arm", ["plain", "reply"])
+def test_the_script_trains_an_arm_and_counts_what_it_cost(
+    script, arm, tmp_path, monkeypatch
+) -> None:
+    spec = {
+        "experiment": "EXP-000",
+        "model": CONTROL,
+        "arms": {
+            "plain": {"recipe": "REC-001@764ebd6b8e5a", "learning_rate": 0.001},
+            "reply": {
+                "model": REPLY,
+                "recipe": "REC-001@764ebd6b8e5a",
+                "learning_rate": 0.001,
+                "training": {"steps": 3, "reply_weight": 0.15},
+            },
+        },
+        "training": {"steps": 4, "batch_size": 16, "warmup": 2},
+        "execution": {"device": "cpu", "micro_batch": 8},
+        "scoring": {"positions": 20, "seed": 9, "every": 2, "report_every": 1, "snapshots": [1]},
+        "seeds": [1],
+    }
+    (tmp_path / "config.yaml").write_text(yaml.safe_dump(spec))
+    command = f"train.py {tmp_path}/config.yaml {arm} --seed 1 --exploratory --runs {tmp_path}/runs"
+    monkeypatch.setattr("sys.argv", command.split())
+    script.main()
+    (directory,) = (tmp_path / "runs").glob("*-train-*")
+    run = monitor.read_run(directory)
+    names = {sample["name"] for sample in run.metrics} | set(run.summary)
+    replies = {name for name in names if "reply" in name}
+    flops = run.summary["budget/training_flops"]["value"]
+    if arm == "plain":
+        assert not replies and "reply_weight" not in run.run["config"]["training"]
+        assert flops == 3 * 174_413_568 * 4 * 16
+    else:
+        measures = ("subset_reply_loss", "subset_reply_top1")
+        measures += ("validation_reply_loss", "validation_reply_top1", "reply_loss")
+        assert replies == {f"train/{name}" for name in measures}
+        assert run.run["config"]["training"]["reply_weight"] == 0.15
+        assert run.run["factors"]["model_config"].startswith(REPLY)
+        assert flops == 3 * 176_406_528 * 3 * 16

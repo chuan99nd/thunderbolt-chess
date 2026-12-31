@@ -1,6 +1,8 @@
 """Recipes: hashes that pin the data, a split by game, and augmentation while reading."""
 
+import hashlib
 import random
+from itertools import islice
 from pathlib import Path
 
 import numpy as np
@@ -194,3 +196,67 @@ def test_lots_are_drawn_by_weight(data: Path) -> None:
     second = np.flatnonzero(batch["lot"] == 1)[:50]
     for i in second:
         assert batch["move"][i] == lot.game_moves(int(batch["game"][i]))[int(batch["ply"][i])]
+
+
+def test_the_reply_is_the_next_move_of_the_same_game(data: Path) -> None:
+    recipes.write_recipe(PLAIN, data)
+    recipe = recipes.Recipe("REC-001", data)
+    lot = GamesLot(data / "lots" / "LOT-001-toy")
+    for split in ("train", "validation"):
+        batch = next(recipe.batches(split, 1000, seed=5, reply=True))
+        ended = 0
+        for i in range(1000):
+            line, ply = lot.game_moves(int(batch["game"][i])), int(batch["ply"][i])
+            ended += ply + 1 == len(line)
+            assert batch["reply_move"][i] == (65535 if ply + 1 == len(line) else line[ply + 1])
+        assert 0 < ended < 1000
+        assert batch["reply_move"].dtype == batch["move"].dtype
+
+
+def test_the_reply_is_mirrored_with_its_board(data: Path) -> None:
+    recipes.write_recipe(PLAIN, data)
+    recipes.write_recipe(MIRRORED, data)
+    a = next(recipes.Recipe("REC-001", data).batches("train", 4000, seed=3, reply=True))
+    b = next(recipes.Recipe("REC-002", data).batches("train", 4000, seed=3, reply=True))
+    changed = (a["move"] != b["move"]) | (a["board"] != b["board"]).any(axis=1)
+    ended = a["reply_move"] == 65535
+    assert (changed & ended).any() and (changed & ~ended).any()
+    assert ((b["reply_move"] == 65535) == ended).all()
+    origin, target = np.divmod(a["reply_move"][changed & ~ended].astype(int), 90)
+    image = (origin + 8 - 2 * (origin % 9)) * 90 + target + 8 - 2 * (target % 9)
+    assert (b["reply_move"][changed & ~ended] == image).all()
+    symmetric = (a["board"] == augment.boards("mirror-lr", a["board"], a["turn"])[0]).all(axis=1)
+    as_stored = ~changed & ~symmetric
+    assert (b["reply_move"][as_stored] == a["reply_move"][as_stored]).all()
+
+
+@pytest.mark.parametrize("reply", [False, True])
+@pytest.mark.parametrize(
+    ("name", "split", "expected"),
+    [
+        ("REC-001", "train", "d34cb31bace3287d0fe07a18bfe632b445e6e66cee81df86864e3fbab3c66bd3"),
+        ("REC-002", "train", "86693bf8d485479d78076655f9e512e164f96cc4a38ae6895c1b03a0452281ac"),
+        (
+            "REC-001",
+            "validation",
+            "20bbf2b834d67a6b21036e69bf63446650149551328c6fbd9cda692de8003295",
+        ),
+        (
+            "REC-002",
+            "validation",
+            "20bbf2b834d67a6b21036e69bf63446650149551328c6fbd9cda692de8003295",
+        ),
+    ],
+)
+def test_the_registered_recipes_still_read_what_exp_001_was_trained_on(
+    name: str, split: str, expected: str, reply: bool
+) -> None:
+    # the hashes were computed at commit 91908d2, before a batch could hold replies
+    found = hashlib.sha256()
+    for batch in islice(recipes.Recipe(name).batches(split, 512, seed=1, reply=reply), 3):
+        assert ("reply_move" in batch) == reply
+        for key in sorted(set(batch) - {"reply_move"}):
+            values = batch[key]
+            found.update(f"{key} {values.dtype.str} {values.shape}".encode())
+            found.update(values.tobytes())
+    assert found.hexdigest() == expected

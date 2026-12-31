@@ -64,30 +64,46 @@ def main() -> None:
             train_one(spec, arm, seed, args)
 
 
-def train_one(spec: dict[str, Any], name: str, seed: int, args: argparse.Namespace) -> None:
-    arm, schedule, scoring = spec["arms"][name], dict(spec["training"]), spec["scoring"]
-    rate = args.rate or arm["learning_rate"]
+def resolve(
+    spec: dict[str, Any], name: str, rate: float | None = None, steps: int | None = None
+) -> tuple[str, train.Config, train.Execution]:
+    """The model version of an arm, what its training computes, and how.
+
+    An arm may give its own ``model``, and entries of ``training`` and
+    ``execution`` that stand in place of the experiment's. ``rate`` and
+    ``steps`` replace the result's; the warmup keeps its share of the steps.
+    """
+    arm = spec["arms"][name]
+    schedule = spec["training"] | arm.get("training", {})
+    rate = rate or arm["learning_rate"]
     if rate is None:
         raise SystemExit(f"the config gives {name} no learning rate yet")
-    steps = args.steps or schedule["steps"]
+    steps = steps or schedule["steps"]
     schedule["warmup"] = round(schedule["warmup"] * steps / schedule["steps"])
     config = train.Config(**schedule | {"steps": steps, "learning_rate": rate})
-    execution = train.Execution(**spec["execution"])
+    execution = train.Execution(**spec["execution"] | arm.get("execution", {}))
+    return arm.get("model") or spec["model"], config, execution
 
-    version, recipe = models.load(spec["model"]), Recipe(arm["recipe"].partition("@")[0])
+
+def train_one(spec: dict[str, Any], name: str, seed: int, args: argparse.Namespace) -> None:
+    arm, scoring = spec["arms"][name], spec["scoring"]
+    model, config, execution = resolve(spec, name, args.rate, args.steps)
+    replies = config.reply_weight != 0
+
+    version, recipe = models.load(model), Recipe(arm["recipe"].partition("@")[0])
     if recipe.ref != arm["recipe"]:
         raise ValueError(f"the config names {arm['recipe']}, on disk is {recipe.ref}")
     resolved = {
         "arm": name,
-        "training": vars(config),
+        "training": config.record(),
         "execution": vars(execution),
         "scoring": scoring,
         "purpose": "training" if args.steps is None and args.rate is None else "tuning",
     }
-    code = model_store.version(spec["model"])["code_hash"]
-    settings = json.dumps(vars(config), sort_keys=True).encode()
+    code = model_store.version(model)["code_hash"]
+    settings = json.dumps(config.record(), sort_keys=True).encode()
     factors = dict.fromkeys(monitor.FACTORS) | {
-        "model_config": f"{spec['model']}@{code[:12]}",
+        "model_config": f"{model}@{code[:12]}",
         "training_config": hashlib.sha256(settings).hexdigest()[:12],
         "data_recipe": recipe.ref,
         "seeds": [seed],
@@ -105,13 +121,13 @@ def train_one(spec: dict[str, Any], name: str, seed: int, args: argparse.Namespa
     for which, split in (("validation", "validation"), ("subset", "train")):
         # the same positions, as stored, for every run of the experiment
         size, count = execution.micro_batch or config.batch_size, scoring["positions"]
-        reader = recipe.batches(split, size, scoring["seed"], augmented=False)
+        reader = recipe.batches(split, size, scoring["seed"], augmented=False, reply=replies)
         raw = list(islice(reader, -(-count // size)))
         raw[-1] = {key: v[: count - size * (len(raw) - 1)] for key, v in raw[-1].items()}
         held[which] = [train.prepare(version, batch) for batch in raw]
         games[which] = np.concatenate([batch["game"] for batch in raw])
 
-    batches = recipe.batches("train", config.batch_size, seed)
+    batches = recipe.batches("train", config.batch_size, seed, reply=replies)
     training = train.Training(version, batches, config, execution, seed)
     if save:
         training.restore(save)
@@ -135,15 +151,15 @@ def train_one(spec: dict[str, Any], name: str, seed: int, args: argparse.Namespa
             held,
             report_every=scoring["report_every"],
             score_every=scoring["every"],
-            snapshots=[steps // part for part in scoring["snapshots"]],
+            snapshots=[config.steps // part for part in scoring["snapshots"]],
         )
         for which, measures in scores.items():
             for measure, values in measures.items():
                 n, mean, *interval = train.mean_by_game(values, games[which])
                 record.summarize(f"train/{which}_{measure}", mean, n=n, interval=tuple(interval))
                 print(f"{which}_{measure}: {mean:.4f} [{interval[0]:.4f}, {interval[1]:.4f}]")
-        flops = 3 * compute.version_card(version)["flops_per_evaluation"]
-        total = float(flops * steps * config.batch_size)
+        card = compute.version_card(version, auxiliary=replies)
+        total = float(3 * card["flops_per_evaluation"] * config.steps * config.batch_size)
         record.summarize("budget/training_flops", total, n=1, interval=None)
         if execution.device == "mps":
             memory = torch.mps.driver_allocated_memory() / 1e9

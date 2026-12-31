@@ -29,10 +29,11 @@ def _block(path: str) -> str | None:
     return parts[0]
 
 
-def card(network: torch.nn.Module, example: torch.Tensor) -> dict[str, Any]:
+def card(network: torch.nn.Module, example: torch.Tensor, **options: Any) -> dict[str, Any]:
     """Parameters and FLOPs of one forward pass on ``example``, in all and per block.
 
     With an example of one position this is the cost of one evaluation.
+    ``options`` go to the network's ``forward``.
     Raises if a counted operation happens outside every block.
     """
     blocks: dict[str, dict[str, int]] = {}
@@ -40,7 +41,7 @@ def card(network: torch.nn.Module, example: torch.Tensor) -> dict[str, Any]:
         entry = blocks.setdefault(_block(name), {"parameters": 0, "flops": 0})
         entry["parameters"] += parameter.numel()
     with torch.no_grad(), FlopCounterMode(display=False) as counter:
-        network(example)
+        network(example, **options)
     root = type(network).__name__
     for name, counts in counter.get_flop_counts().items():
         path = name.removeprefix(f"{root}.")
@@ -62,11 +63,15 @@ def card(network: torch.nn.Module, example: torch.Tensor) -> dict[str, Any]:
     }
 
 
-def version_card(version: models.Version, **changes: Any) -> dict[str, Any]:
+def version_card(
+    version: models.Version, *, auxiliary: bool = False, **changes: Any
+) -> dict[str, Any]:
     """The :func:`card` of a model version, or of one with other hyperparameters.
 
-    Built without memory for its weights, so any size can be asked for.
+    Built without memory for its weights, so any size can be asked for. With
+    ``auxiliary`` the outputs that only training computes are counted too.
     """
     with torch.device("meta"):
         network = version.build(0, **changes)
-    return card(network, version.encode(*models.arrays(Position())).to("meta"))
+    example = version.encode(*models.arrays(Position())).to("meta")
+    return card(network, example, **({"auxiliary": True} if auxiliary else {}))

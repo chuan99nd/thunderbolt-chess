@@ -1,0 +1,60 @@
+name: board-transformer
+version: 1.3.0
+base: board-transformer/1.0.0
+summary: >-
+  The control with a second, narrower policy output that is trained on the
+  opponent's reply and not computed in play.
+changes: >-
+  One more output, `reply`: from and to vectors of width 32 per token, their
+  dot products a 90 x 90 table. It is computed only when training asks for it;
+  in play the network is the base.
+expected: >-
+  Predicted on 2026-12-30, before any result (EXP-002 plan, section 5;
+  UNVERIFIED): +5 Elo against board-transformer/1.0.0, anywhere in -15 to
+  +25, at equal training FLOPs and equal FLOPs per evaluation, playing the
+  move the policy rates highest. H-016 asks for at least +20: the agent
+  expects it refuted or undecided. Validation policy loss at the end equal
+  to the base's (0.00 nats of difference).
+decisions: [D-030, D-031, D-032, D-034, D-035, D-036, D-037]
+interface: 1
+hyperparameters:
+  board_points: 90
+  piece_codes: 15  # empty, and 7 kinds of piece for each side
+  layers: 6
+  width: 128
+  heads: 4
+  feed_forward: 256
+  activation: gelu
+  norm: pre-ln, with a final layer norm
+  position: learned embedding per board point, added once
+  reply_width: 32  # of the from and to vectors of the reply output
+inputs: >-
+  One code per board point, from the side to move's view (D-030): 90
+  integers in 0..14. No past positions, no counters.
+outputs:
+  policy: >-
+    A 90 x 90 table of logits, from-point by to-point, in the side to
+    move's view; the softmax runs over the legal moves only.
+  value: three logits, win, draw and loss for the side to move
+  reply: >-
+    Only with `auxiliary=True`: a 90 x 90 table of logits, from-point by
+    to-point, for the move the opponent plays next, in the view of the side
+    to move now; the softmax runs over the whole table.
+budget:
+  estimated:  # by hand, EXP-002 plan section 3, 2026-12-30, before the code
+    parameters: 850243
+    flops_per_evaluation: 174413568  # in play; 176406528 with the reply output
+  measured:  # scripts/measure_model.py, 2026-12-30; exact counts, matrix products only
+    parameters: 850243
+    bytes_float32: 3400972
+    flops_per_evaluation: 174413568
+    blocks:  # the 6 layers added together
+      embedding: {parameters: 13440, flops: 0}
+      layers.attention_norm: {parameters: 1536, flops: 0}
+      layers.attention: {parameters: 396288, flops: 95662080}
+      layers.feed_forward_norm: {parameters: 1536, flops: 0}
+      layers.feed_forward: {parameters: 395520, flops: 70778880}
+      norm: {parameters: 256, flops: 0}
+      policy: {parameters: 33024, flops: 7971840}
+      value: {parameters: 387, flops: 768}
+      reply: {parameters: 8256, flops: 0}  # 1992960 when training asks for it

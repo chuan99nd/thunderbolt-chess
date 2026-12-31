@@ -114,7 +114,13 @@ class Recipe:
         return f"{self.manifest['id'][:7]}@{self.manifest['recipe_hash'][:12]}"
 
     def batches(
-        self, split: str, batch_size: int, seed: int, *, augmented: bool = True
+        self,
+        split: str,
+        batch_size: int,
+        seed: int,
+        *,
+        augmented: bool = True,
+        reply: bool = False,
     ) -> Iterator[dict[str, np.ndarray]]:
         """Endless batches of positions, each with the move played from it.
 
@@ -125,6 +131,10 @@ class Recipe:
         ``augmented`` is false; ``validation`` batches never are. The
         positions drawn depend on the seed alone, so two recipes that differ
         only in augmentation read the same positions in the same order.
+
+        With ``reply`` a batch also holds ``reply_move``, the move played
+        next in the same game, or 65535 where the game ended with ``move``.
+        Everything else in it is the same with and without.
         """
         pools = {"train": self._train, "validation": self._validation}[split]
         if any(len(pool) == 0 for pool in pools):
@@ -141,19 +151,21 @@ class Recipe:
                 )
                 game, ply = lot.locate(index)
                 board, turn, rule = lot.boards(game, ply)
-                parts.append(
-                    {
-                        "lot": np.full(len(index), number, np.uint8),
-                        "game": game,
-                        "ply": ply,
-                        "board": board,
-                        "turn": turn,
-                        "rule": rule,
-                        "move": np.array(lot.moves[index]),
-                        "outcome": lot.games["outcome"][game],
-                    }
-                    | {name: np.array(lot.ply_columns[name][index]) for name in names}
-                )
+                part = {
+                    "lot": np.full(len(index), number, np.uint8),
+                    "game": game,
+                    "ply": ply,
+                    "board": board,
+                    "turn": turn,
+                    "rule": rule,
+                    "move": np.array(lot.moves[index]),
+                    "outcome": lot.games["outcome"][game],
+                } | {name: np.array(lot.ply_columns[name][index]) for name in names}
+                if reply:
+                    following = lot.moves[np.minimum(index + 1, len(lot.moves) - 1)]
+                    last = ply + 1 == lot.games["plies"][game]
+                    part["reply_move"] = np.where(last, augment.NO_MOVE, following)
+                parts.append(part)
             order = positions.permutation(batch_size)
             batch = {key: np.concatenate([part[key] for part in parts])[order] for key in parts[0]}
             if split == "train" and augmented:

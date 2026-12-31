@@ -12,6 +12,7 @@ as it goes, scores on fixed positions at intervals, and checkpoints.
 
 from __future__ import annotations
 
+import inspect
 import math
 import time
 from collections.abc import Collection, Iterator, Mapping
@@ -28,6 +29,7 @@ from torch.nn import functional as F
 from thunderbolt import metal_attention, models, monitor, rules
 
 NO_MOVE = 65535
+NO_REPLY = -100  # what PyTorch's cross-entropy passes over
 
 
 @dataclass(frozen=True)
@@ -41,6 +43,18 @@ class Config:
     weight_decay: float = 0.01  # on the matrices of linear layers only
     betas: tuple[float, float] = (0.9, 0.999)
     clip: float = 1.0  # global gradient norm
+    reply_weight: float = 0.0  # of the loss on the opponent's reply; 0: not computed (H-016)
+
+    def record(self) -> dict[str, Any]:
+        """The fields as they are written down.
+
+        A ``reply_weight`` of 0 is left out: such a training is the one that
+        was recorded before the field existed, and has to compare equal to it.
+        """
+        fields = asdict(self)
+        if not self.reply_weight:
+            del fields["reply_weight"]
+        return fields
 
     def rate(self, step: int) -> float:
         """The learning rate of step ``step``, from 0: a linear warmup, then a cosine to zero."""
@@ -68,9 +82,11 @@ class Batch:
     unused: torch.Tensor  # n by 128, true where ``legal`` holds no move
     played: torch.Tensor  # the place of the move played in its row of ``legal``
     result: torch.Tensor
+    reply: torch.Tensor | None = None  # place in the 90 x 90 table, or NO_REPLY; if it was read
 
     def part(self, start: int, stop: int, device: str) -> Batch:
-        return Batch(*(value[start:stop].to(device) for value in vars(self).values()))
+        fields = vars(self).values()
+        return Batch(*(None if v is None else v[start:stop].to(device) for v in fields))
 
 
 def prepare(version: models.Version, batch: Mapping[str, np.ndarray]) -> Batch:
@@ -81,12 +97,17 @@ def prepare(version: models.Version, batch: Mapping[str, np.ndarray]) -> Batch:
     if not (played.sum(axis=1) == 1).all():
         raise ValueError("a move played is not legal in its position")
     unused = legal == NO_MOVE
+    reply = batch.get("reply_move")
+    if reply is not None:  # seen by the player whose turn it is now, as the move played is
+        reply = models.mover_moves(reply, turn).astype(np.int64)
+        reply = torch.from_numpy(np.where(reply == NO_MOVE, NO_REPLY, reply))
     return Batch(
         tokens=version.encode(batch["board"], turn),
         legal=torch.from_numpy(np.where(unused, 0, legal).astype(np.int64)),
         unused=torch.from_numpy(unused),
         played=torch.from_numpy(played.argmax(axis=1)),
         result=torch.from_numpy(models.mover_result(batch["outcome"], turn).astype(np.int64)),
+        reply=reply,
     )
 
 
@@ -94,32 +115,55 @@ def _legal_logits(policy: torch.Tensor, batch: Batch) -> torch.Tensor:
     return policy.flatten(1).gather(1, batch.legal).masked_fill(batch.unused, -torch.inf)
 
 
-def losses(network: torch.nn.Module, batch: Batch) -> tuple[torch.Tensor, torch.Tensor]:
+def losses(
+    network: torch.nn.Module, batch: Batch, *, reply: bool = False
+) -> tuple[torch.Tensor, ...]:
     """Policy and value cross-entropy summed over the batch (D-031, D-035, D-036).
 
-    The policy's softmax runs over the legal moves only.
+    The policy's softmax runs over the legal moves only. With ``reply`` the
+    cross-entropy of the opponent's reply comes third: its softmax runs over
+    the whole table, and a position without a reply adds nothing (H-016).
     """
-    policy, value = network(batch.tokens)
+    policy, value, *rest = network(batch.tokens, auxiliary=True) if reply else network(batch.tokens)
     logits = _legal_logits(policy, batch)
-    return (
+    found = (
         F.cross_entropy(logits, batch.played, reduction="sum"),
         F.cross_entropy(value, batch.result, reduction="sum"),
+    )
+    if reply:
+        found += (_reply_loss(rest[0], batch, "sum"),)
+    return found
+
+
+def _reply_loss(table: torch.Tensor, batch: Batch, reduction: str) -> torch.Tensor:
+    if batch.reply is None:
+        raise ValueError("the batches hold no reply_move: read them with reply=True")
+    return F.cross_entropy(
+        table.flatten(1), batch.reply, reduction=reduction, ignore_index=NO_REPLY
     )
 
 
 def accumulate(
-    network: torch.nn.Module, batch: Batch, execution: Execution
-) -> tuple[torch.Tensor, torch.Tensor]:
-    """Adds the gradient of the batch's mean loss; returns the mean policy and value losses."""
-    size, policy_sum, value_sum = len(batch.result), 0.0, 0.0
+    network: torch.nn.Module, batch: Batch, execution: Execution, reply_weight: float = 0.0
+) -> tuple[torch.Tensor, ...]:
+    """Adds the gradient of the batch's mean loss; returns the mean of each of :func:`losses`.
+
+    The loss is policy + value + ``reply_weight`` x reply. Every mean is over
+    all samples of the batch, those without a reply included.
+    """
+    size, sums = len(batch.result), None
     micro = execution.micro_batch or size
     with metal_attention.fast_layers(network) if execution.tiled_attention else nullcontext():
         for start in range(0, size, micro):
             part = batch.part(start, start + micro, execution.device)
-            policy, value = losses(network, part)
-            ((policy + value) / size).backward()
-            policy_sum, value_sum = policy_sum + policy.detach(), value_sum + value.detach()
-    return policy_sum / size, value_sum / size
+            found = losses(network, part, reply=reply_weight != 0)
+            total = found[0] + found[1]
+            if reply_weight:
+                total = total + reply_weight * found[2]
+            (total / size).backward()
+            found = [loss.detach() for loss in found]
+            sums = found if sums is None else [a + b for a, b in zip(sums, found, strict=True)]
+    return tuple(loss / size for loss in sums)
 
 
 class Training:
@@ -135,6 +179,9 @@ class Training:
     ) -> None:
         self.config, self.execution, self.step_count = config, execution, 0
         self.network = version.build(seed).to(execution.device).train()
+        takes = inspect.signature(self.network.forward).parameters
+        if config.reply_weight and "auxiliary" not in takes:
+            raise ValueError(f"{version.ref} has no reply head: reply_weight must be 0")
         if execution.tiled_attention:
             metal_attention.check(self.network)
         matrices = {
@@ -161,7 +208,7 @@ class Training:
         """Writes all that is needed to go on from here; the file is whole or not there."""
         state = {
             "step": self.step_count,
-            "config": asdict(self.config),
+            "config": self.config.record(),
             "network": self.network.state_dict(),
             "optimizer": self.optimizer.state_dict(),
         }
@@ -171,7 +218,7 @@ class Training:
     def restore(self, path: Path) -> None:
         """Takes a new training to where :meth:`save` was called, its place in the data included."""
         state: dict[str, Any] = torch.load(path, map_location="cpu", weights_only=True)
-        if self.step_count or state["config"] != asdict(self.config):
+        if self.step_count or state["config"] != self.config.record():
             raise ValueError(f"{path} is not of this training")
         self.network.load_state_dict(state["network"])
         self.optimizer.load_state_dict(state["optimizer"])
@@ -183,7 +230,9 @@ class Training:
         started = time.perf_counter()
         batch = next(self._batches)
         self.waited += time.perf_counter() - started
-        policy, value = accumulate(self.network, batch, self.execution)
+        policy, value, *reply = accumulate(
+            self.network, batch, self.execution, self.config.reply_weight
+        )
         norm = torch.nn.utils.clip_grad_norm_(self.network.parameters(), self.config.clip)
         for group in self.optimizer.param_groups:
             group["lr"] = self.config.rate(self.step_count)
@@ -193,13 +242,14 @@ class Training:
         return {
             "train/policy_loss": policy,
             "train/value_loss": value,
+            **({"train/reply_loss": reply[0]} if reply else {}),
             "train/gradient_norm": norm,
         }
 
 
 @torch.no_grad()
 def score(
-    network: torch.nn.Module, batches: Collection[Batch], device: str
+    network: torch.nn.Module, batches: Collection[Batch], device: str, *, reply: bool = False
 ) -> dict[str, np.ndarray]:
     """How the network does on fixed positions: one number per position and measure.
 
@@ -207,11 +257,17 @@ def score(
     whether the move played is rated highest; ``value_error`` the distance
     between the expected and the actual score, a draw being a half;
     ``legal_mass`` what the policy gives to legal moves before it is masked.
+
+    With ``reply`` also ``reply_loss`` and ``reply_top1``, whether the reply
+    played is rated highest of the whole table. A position without a reply
+    is masked in these two (``numpy.ma``) and so is not in their means.
     """
     found: dict[str, list[torch.Tensor]] = {}
     for whole in batches:
         batch = whole.part(0, len(whole.result), device)
-        policy, value = network(batch.tokens)
+        policy, value, *rest = (
+            network(batch.tokens, auxiliary=True) if reply else network(batch.tokens)
+        )
         logits, chance = _legal_logits(policy, batch), value.softmax(1)
         total = policy.flatten(1).logsumexp(1)
         measures = {
@@ -221,9 +277,17 @@ def score(
             "value_error": (chance[:, 0] + chance[:, 1] / 2 - (1 - batch.result / 2)).abs(),
             "legal_mass": (logits.logsumexp(1) - total).exp(),
         }
+        if reply:
+            measures["reply_loss"] = _reply_loss(rest[0], batch, "none")
+            measures["reply_top1"] = (rest[0].flatten(1).argmax(1) == batch.reply).float()
         for name, values in measures.items():
             found.setdefault(name, []).append(values)
-    return {name: torch.cat(values).cpu().numpy() for name, values in found.items()}
+    scores = {name: torch.cat(values).cpu().numpy() for name, values in found.items()}
+    if reply:
+        none = np.concatenate([batch.reply.numpy() == NO_REPLY for batch in batches])
+        for name in ("reply_loss", "reply_top1"):
+            scores[name] = np.ma.masked_array(scores[name], none)
+    return scores
 
 
 def mean_by_game(
@@ -231,8 +295,11 @@ def mean_by_game(
 ) -> tuple[int, float, float, float]:
     """The number of games, the mean over positions, and its 95% bootstrap interval.
 
-    Whole games are resampled: positions of one game are related.
+    Whole games are resampled: positions of one game are related. Masked
+    values, of :func:`score`, are left out with their positions.
     """
+    kept = ~np.ma.getmaskarray(values)
+    values, game = np.asarray(values[kept]), game[kept]
     _, unit = np.unique(game, return_inverse=True)
     sums, sizes = np.bincount(unit, values), np.bincount(unit)
     draws = np.random.default_rng(0).integers(len(sizes), size=(resamples, len(sizes)))
@@ -267,7 +334,8 @@ def fit(
     started, waited = time.perf_counter(), training.waited
 
     def score_all(step: int) -> dict[str, dict[str, np.ndarray]]:
-        scores = {name: score(network, batches, device) for name, batches in held.items()}
+        reply = config.reply_weight != 0
+        scores = {name: score(network, b, device, reply=reply) for name, b in held.items()}
         for name, measures in scores.items():
             for measure, values in measures.items():
                 record.log(f"train/{name}_{measure}", float(values.mean()), step)
